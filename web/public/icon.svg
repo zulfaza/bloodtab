@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256">
+  <title>BloodTab · Quick Switch</title>
+  <defs>
+    <linearGradient id="g0" x2="0" y2="1">
+      <stop stop-color="#700027"/>
+      <stop offset="1" stop-color="#2a071c"/>
+    </linearGradient>
+    <linearGradient id="g1" x2="0" y2="1">
+      <stop stop-color="#ff5359"/>
+      <stop offset="1" stop-color="#b00036"/>
+    </linearGradient>
+  </defs>
+  <rect x="25" y="25" width="206" height="206" rx="47" fill="url(#g0)"/>
+  <path transform="translate(96 124) scale(0.79)" fill="#95203c" d="M-5 -75Q0 -82 5 -75C23 -49 63 -6 63 25A63 63 0 0 1 -63 25C-63 -6 -23 -49 -5 -75Z"/>
+  <path transform="translate(121 124) scale(0.88)" fill="#ff8891" d="M-5 -75Q0 -82 5 -75C23 -49 63 -6 63 25A63 63 0 0 1 -63 25C-63 -6 -23 -49 -5 -75Z"/>
+  <path transform="translate(148 124) scale(0.96)" fill="url(#g1)" d="M-5 -75Q0 -82 5 -75C23 -49 63 -6 63 25A63 63 0 0 1 -63 25C-63 -6 -23 -49 -5 -75Z"/>
+</svg>
