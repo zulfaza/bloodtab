@@ -11,6 +11,7 @@ Package {
             "AXUIElementSetAttributeValue"
             "AXUIElementSetMessagingTimeout"
             "CATransaction"
+            "CFAbsoluteTimeGetCurrent"
             "CFArrayGetCount"
             "CFArrayGetValueAtIndex"
             "CFDictionaryGetValue"

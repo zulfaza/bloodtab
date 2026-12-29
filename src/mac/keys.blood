@@ -247,7 +247,8 @@ priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Matching, Login, Updates
     UI.launch(app)
     register_defaults()
     let settings = make_settings(app)
-    let status = status_menu(app)
+    let menu = status_menu(app)
+    show_new_version(menu.update)
     request_access(app)
     let panel = make_panel()
     let keymap = std.hot.box_new_shared(Keyboard { keymap: .Off, taken: .None })
@@ -256,14 +257,21 @@ priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Matching, Login, Updates
     while true {
         let pool = UI.pool()
         defer UI.drain(pool)
-        if tap is .Closed { tap = start_tap(status, keymap) }
-        update = continue_update(settings, update)
+        if tap is .Closed { tap = start_tap(menu.status, keymap) }
+        update = continue_update(settings, menu.update, update)
         if update is .Restarting { return 0 }
-        let wait: Wait = if update is .Checking(_) { .Seconds(0.25) } else if tap is .Closed || Watching.is_visible(settings.window) { .Seconds(1.0) } else { .Forever }
+        if update is .Idle && time_to_check() <= 0.0 { update = .DailyCheck(start_check()) }
+        let watches_permissions = tap is .Closed || Watching.is_visible(settings.window)
+        let wait: Wait = match update {
+            .DailyCheck(_) | .Checking(_) => .Seconds(0.25)
+            _ if watches_permissions => .Seconds(1.0)
+            .Idle => .Seconds(time_to_check())
+            .Installing(_) | .Restarting => .Forever
+        }
         let input = receive(wait)
         if Watching.is_visible(settings.window) {
             show_permissions(settings.permissions)
-            show_status(status)
+            show_status(menu.status)
         }
         match input {
             .Forward | .Backward | .AppForward | .AppBackward => cycle(mut panel, keymap, input)
@@ -277,18 +285,20 @@ priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Matching, Login, Updates
                     .Shortcut(scope) => record_shortcut(settings, scope)
                     .Back => record_back(settings)
                 }
-                apply_shortcut(status, keymap)
+                apply_shortcut(menu.status, keymap)
                 show_shortcuts(settings)
             }
             .ResetShortcuts => {
                 reset_shortcuts()
-                apply_shortcut(status, keymap)
+                apply_shortcut(menu.status, keymap)
                 show_shortcuts(settings)
             }
             .ResetStyle => reset_style()
             .ChangeLogin => change_login(settings)
             .CheckUpdates => {
-                if update is .Idle { update = .Checking(start_update_check(settings)) }
+                update = request_update(settings, update)
+                let _ = Form.select(settings.panes, 0)
+                open_settings(settings.window)
             }
             .PickApps => pick_apps(settings)
             .RemoveApp => remove_app(settings)
@@ -296,7 +306,7 @@ priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Matching, Login, Updates
             .ChangePermission(permission) => change_permission(permission)
             .TapClosed => {
                 tap = .Closed
-                Menu.title(status, text(c"BloodTab — Permission required"))
+                Menu.title(menu.status, text(c"BloodTab — Permission required"))
             }
             .Up | .Down | .Select | .Letter(_) | .Click | .Cancel | .Release | .Other => continue
         }
