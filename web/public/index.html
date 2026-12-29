@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BloodTab: window switcher for Mac with previews</title>
-<meta name="description" content="BloodTab is a window switcher for macOS. Hold Option and tap Tab to see a preview of every window on the current desktop, then let go to switch.">
+<title>BloodTab: free window switcher for macOS with previews</title>
+<meta name="description" content="BloodTab is a free window switcher for macOS. Hold Option and tap Tab to see the windows on the current desktop, then let go to switch.">
 <link rel="canonical" href="https://bloodtab.makarima.dev/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="BloodTab">
 <meta property="og:url" content="https://bloodtab.makarima.dev/">
-<meta property="og:title" content="BloodTab: window switcher for Mac with previews">
-<meta property="og:description" content="See a preview of every window on the current desktop. Let go to switch.">
+<meta property="og:title" content="BloodTab: free window switcher for macOS with previews">
+<meta property="og:description" content="Hold Option and tap Tab to see the windows on the current desktop. Let go to switch.">
 <meta property="og:image" content="https://bloodtab.makarima.dev/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Hold option, tap tab, let go. The BloodTab grid shows eight windows.">
+<meta property="og:image:alt" content="Hold Option, tap Tab, let go. The BloodTab grid shows seven windows and one app with no windows.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0a0a0a">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
@@ -27,7 +27,7 @@
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "BloodTab",
-  "description": "A window switcher for macOS that shows a preview of every window on the current desktop.",
+  "description": "A free window switcher for macOS that shows previews of the windows on the current desktop.",
   "url": "https://bloodtab.makarima.dev/",
   "image": "https://bloodtab.makarima.dev/og.png",
   "applicationCategory": "UtilitiesApplication",
@@ -45,15 +45,15 @@
     <nav class="corner" aria-label="Main"><a href="#install">install</a><a href="https://github.com/zulfaza/bloodtab">github</a></nav>
     <div class="lockup"><svg viewBox="-94 -78 188 168" aria-hidden="true"><path d="M-5-75Q0-82 5-75C23-49 63-6 63 25A63 63 0 0 1-63 25C-63-6-23-49-5-75Z" transform="translate(-34 6) scale(.92)" fill="#5c5955"/><path d="M-5-75Q0-82 5-75C23-49 63-6 63 25A63 63 0 0 1-63 25C-63-6-23-49-5-75Z" transform="translate(-3 3) scale(.96)" fill="#e2ded6" stroke="#0a0a0a" stroke-width="7"/><path d="M-5-75Q0-82 5-75C23-49 63-6 63 25A63 63 0 0 1-63 25C-63-6-23-49-5-75Z" transform="translate(30 0)" fill="currentColor" stroke="#0a0a0a" stroke-width="7"/></svg><span>BLOODTAB</span></div>
     <h1>a window switcher for macOS.<br>hold <button class="stamp" id="key-option" aria-pressed="false">option</button>, tap <button class="stamp" id="key-tab">tab</button>, let go.</h1>
-    <p class="lead">it shows a preview of every window on the current desktop and brings the one you pick to the front.</p>
-    <p class="note"><b>not notarized.</b> macOS can block the first launch. <a href="#install">how to allow it</a></p>
+    <p class="lead">the macOS switcher shows apps. BloodTab shows windows, with minimized and hidden ones, and brings the one you pick to the front.</p>
+    <p class="note"><b>not notarized.</b> macOS can block the first launch, and BloodTab needs two permissions. <a href="#install">how to install it</a></p>
     <div class="get">
-      <a class="box main" href="https://github.com/zulfaza/bloodtab/releases/latest">Download for Mac <span>Apple silicon, macOS 15+</span></a>
+      <a class="box main" href="https://github.com/zulfaza/bloodtab/releases/latest">Download for Mac <span>free, Apple silicon, macOS 15+</span></a>
       <a class="out" href="https://github.com/zulfaza/bloodtab">source on GitHub</a>
     </div>
 
     <p id="status" role="status">hold A and tap S, or click TAB above.</p>
-    <p class="caption">on this page, hold <strong>A</strong> for option and tap <strong>S</strong> for tab. your own window switcher can take the real keys.</p>
+    <p class="caption">here, <strong>A</strong> is Option and <strong>S</strong> is Tab, because your own window switcher gets the real keys first.</p>
     <div class="screen">
       <div class="desktop" id="desktop">
         <img class="wallpaper" src="/drops.png" alt="" width="1440" height="700">
@@ -62,31 +62,31 @@
           <svg class="tray" viewBox="0 0 200 180"><g fill="currentColor"><path d="M-5-75Q0-82 5-75C23-49 63-6 63 25A63 63 0 0 1-63 25C-63-6-23-49-5-75Z" transform="translate(56 89) scale(.76)" opacity=".45"/><path d="M-5-75Q0-82 5-75C23-49 63-6 63 25A63 63 0 0 1-63 25C-63-6-23-49-5-75Z" transform="translate(90 88) scale(.82)" opacity=".7"/><path d="M-5-75Q0-82 5-75C23-49 63-6 63 25A63 63 0 0 1-63 25C-63-6-23-49-5-75Z" transform="translate(127 86) scale(.9)"/></g></svg>
           <span class="clock">Sat 09:41</span>
         </div>
-        <noscript><img src="/preview.png" alt="The BloodTab grid with eight window previews"></noscript>
+        <noscript><img src="/preview.png" alt="The BloodTab grid with seven window previews and one app with no windows"></noscript>
         <div id="windows" aria-hidden="true"></div>
         <div id="dock" role="group" aria-label="Dock"></div>
         <div id="switcher" role="group" aria-label="Window switcher demo"></div>
       </div>
     </div>
-    <p class="caption under">the windows are yours: drag a title bar, pull the bottom right corner, use the three window buttons, or open an app from the dock. <button id="reset" type="button">reset windows</button></p>
+    <p class="caption under">the windows are yours: drag them, resize them, use their buttons, or open an app from the Dock. <button id="reset" type="button">reset windows</button></p>
   </header>
 
   <section class="band">
-    <div class="rail"><h2>Keep holding</h2><p>these keys work while you hold option, or A on this page. you can also click them.</p></div>
+    <div class="rail"><h2>Keep holding</h2><p>when the grid is open, keep holding Option and use these keys. on this page, hold A or click them.</p></div>
     <div class="keys" role="group" aria-label="Keys that work while the grid is open">
       <button data-code="KeyW"><kbd>W</kbd>close the window</button>
       <button data-code="KeyM"><kbd>M</kbd>minimize the window</button>
       <button data-code="KeyH"><kbd>H</kbd>hide the app</button>
       <button data-code="KeyQ"><kbd>Q</kbd>quit the app</button>
-      <button data-code="ArrowLeft"><kbd>left</kbd>select the previous window</button>
-      <button data-code="ArrowRight"><kbd>right</kbd>select the next window</button>
+      <button data-code="ArrowLeft"><kbd>left</kbd>select the previous item</button>
+      <button data-code="ArrowRight"><kbd>right</kbd>select the next item</button>
       <button data-code="Enter"><kbd>return</kbd>switch now</button>
       <button data-code="Escape"><kbd>esc</kbd>cancel</button>
     </div>
   </section>
 
   <section class="band">
-    <div class="rail"><h2>One app only</h2><p>hold <strong>option</strong> and tap <strong>`</strong> to see only the windows of the app in front.</p><p>you can record other keys in Settings. with Command-Tab, BloodTab replaces the macOS app switcher while it runs.</p></div>
+    <div class="rail"><h2>One app only</h2><p>hold <strong>Option</strong> and tap <strong>`</strong> to see only the windows of the app in front. it needs two or more windows.</p><p>you can record other keys in Settings. with Command-Tab, BloodTab replaces the macOS app switcher while it runs.</p></div>
     <div>
       <p class="caption">Harbor has two windows open.</p>
       <div class="frame drops" style="--w:880"><div id="same-app" class="still" role="img" aria-label="A grid with two windows of one browser. The second window is selected."></div></div>
@@ -94,7 +94,7 @@
   </section>
 
   <section class="band">
-    <div class="rail"><h2>Appearance</h2><p>a sample of the settings in the app. you can also change the preview size, columns, spacing and labels.</p></div>
+    <div class="rail"><h2>Appearance</h2><p>a sample of the settings in the app. you can also change the preview size, columns, spacing and labels, and hide apps or window titles from the grid.</p></div>
     <form id="look" aria-label="Appearance settings demo">
       <div class="tabs" role="radiogroup" aria-label="Background style and theme">
         <label><input type="radio" name="background" value="solid"><span>Solid</span></label>
@@ -113,19 +113,36 @@
     </form>
   </section>
 
+  <section class="band">
+    <div class="rail"><h2>Measured</h2><p>the smallest of the three, but not the fastest in every test.</p><p><a class="out" href="https://github.com/zulfaza/bloodtab#measure">how to repeat it</a></p></div>
+    <div>
+      <table>
+        <thead><tr><td></td><th scope="col">BloodTab</th><th scope="col">AltTab</th><th scope="col">DockDoor</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">app size</th><td>0.8 MiB</td><td>12 MiB</td><td>40 MiB</td></tr>
+          <tr><th scope="row">peak memory</th><td>46 MiB</td><td>72 MiB</td><td>75 MiB</td></tr>
+          <tr><th scope="row">idle CPU</th><td>0.0%</td><td>0.1%</td><td>0.4%</td></tr>
+          <tr><th scope="row">time to open</th><td>90 ms</td><td>126 ms</td><td>190 ms</td></tr>
+          <tr><th scope="row">CPU time per use</th><td>69 ms</td><td>32 ms</td><td>103 ms</td></tr>
+        </tbody>
+      </table>
+      <p class="caption under">AltTab waits 100 ms by default before it opens. without that wait, it opened in 25 ms. one Mac with Apple M4 and macOS 27.3.1, December 2026. BloodTab 0.2.0, AltTab 11.12.0, DockDoor 1.42.8b2.</p>
+    </div>
+  </section>
+
   <section class="band" id="install">
-    <div class="rail"><h2>Install</h2><p>macOS asks for two permissions. BloodTab needs the first one to switch windows.</p><p><a class="out" href="https://github.com/zulfaza/bloodtab/releases/latest">download</a></p></div>
+    <div class="rail"><h2>Install</h2><p>BloodTab needs one permission to switch windows, and one to show previews. macOS can ask for them again after an update.</p><p><a class="out" href="https://github.com/zulfaza/bloodtab/releases/latest">latest release</a></p></div>
     <ol>
-      <li><h3>move it to Applications</h3><p>open the zip file from the latest release and drag BloodTab to Applications.</p></li>
-      <li><h3>allow the first launch</h3><p>Apple has not notarized BloodTab, so macOS can block it. open System Settings, then Privacy &amp; Security, and click Open Anyway.</p></li>
-      <li><h3>let it switch windows</h3><p>click Open Settings when BloodTab asks for permission, and turn on BloodTab. the shortcuts start to work immediately.</p></li>
+      <li><h3>move it to Applications</h3><p>download the zip file from the latest release, open it, and drag BloodTab to Applications.</p></li>
+      <li><h3>allow the first launch</h3><p>open BloodTab. Apple has not notarized it, so macOS can block it. if it does, open System Settings, then Privacy &amp; Security, and click Open Anyway.</p></li>
+      <li><h3>let it switch windows</h3><p>click Open Settings when BloodTab asks for permission, and turn on BloodTab in the pane that opens. if it is not in the list, click + and select it in Applications. the shortcuts start to work immediately.</p></li>
       <li><h3>turn on previews</h3><p>in Privacy &amp; Security, open Screen &amp; System Audio Recording and enable BloodTab. without this, the grid shows app icons.</p></li>
     </ol>
   </section>
 
   <section class="band">
     <div class="rail"><h2>Private</h2></div>
-    <p class="wide">BloodTab keeps up to 16 previews, in memory only. it connects to the internet only when you click Check for Updates.</p>
+    <p class="wide">BloodTab keeps up to 16 previews, in memory only. it has no telemetry. it connects to GitHub only when you click Check for Updates.</p>
   </section>
 
   <section class="band">
@@ -137,6 +154,6 @@
     </div>
   </section>
 </main>
-<footer>the apps and windows on this page are invented. written in <a href="https://blood-lang.org/">Blood</a>. <a href="https://github.com/zulfaza/bloodtab/releases">all releases</a></footer>
+<footer>the apps and windows on this page are invented. written in <a href="https://blood-lang.org/">Blood</a>. <a href="https://github.com/zulfaza/bloodtab">source</a>. <a href="https://github.com/zulfaza/bloodtab/releases">all releases</a></footer>
 </body>
 </html>
