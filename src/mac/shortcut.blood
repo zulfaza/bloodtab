@@ -234,7 +234,7 @@ priv fn is_free(scope: Scope, shortcut: Shortcut) -> bool needs { UI, Prefs } {
 priv fn record_shortcut(settings: SettingsWindow, scope: Scope) needs { UI, Form, Prefs, Access, Menu, Keys, Typing, Caps } {
     let recorder = match scope { .Windows => settings.recorder, .App => settings.app_recorder }
     show_prompt(recorder, c"Type shortcut…")
-    UI.text(settings.note, text(c"Hold ⌘, ⌥ or ⌃ and press a key. Press Escape to cancel."))
+    UI.text(settings.note, text(c"Hold ⌘, ⌥ or ⌃ and press a key. Escape cancels."))
     while true {
         let .Some(event) = type_key(settings) else { return }
         match read_shortcut(event) {
@@ -254,7 +254,7 @@ priv fn record_back(settings: SettingsWindow) needs { UI, Form, Prefs, Access, M
     let shortcut = load_shortcut(.Windows)
     let app = load_app_shortcut()
     show_prompt(settings.back_recorder, c"Type key…")
-    UI.text(settings.note, text(c"Press a key, with or without ⇧. Press Escape to cancel."))
+    UI.text(settings.note, text(c"Press a key, with or without ⇧. Escape cancels."))
     while true {
         let .Some(event) = type_key(settings) else { return }
         match read_back(event, shortcut) {
