@@ -73,8 +73,12 @@ priv extern service Menu {
 @repr(C) @derive(Copy)
 priv struct Point { x: f64, y: f64 }
 
+priv fn input_event(code: i64) -> Ref needs { Menu } {
+    Menu.event(Menu.event_class(), 15, Point { x: 0.0, y: 0.0 }, 0, 0.0, 0, .None, 0, code, 0)
+}
+
 priv fn input_action(app: Ref, code: i64) -> Ref needs { Menu } {
-    let event = Menu.event(Menu.event_class(), 15, Point { x: 0.0, y: 0.0 }, 0, 0.0, 0, .None, 0, code, 0).raw
+    let event = input_event(code).raw
     let post = Menu.selector(c"postEvent:atStart:")
     let call = Menu.invocation(Menu.invocation_class(), Menu.signature(app, post))
     Menu.target(call, app)

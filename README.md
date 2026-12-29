@@ -15,7 +15,7 @@ The table shows the default shortcut. You can change it in Settings.
 | Keys | Action |
 | --- | --- |
 | Tap Option-Tab | Switch to the previous window. |
-| Hold Option and press Tab | Start to load the grid after 40 ms. Press Tab again to select the next window. |
+| Hold Option and press Tab | Start to load the grid after 40 ms. Press Tab again to select the next window. Hold Tab to continue through the windows. |
 | Shift-Option-Tab | Select the previous item. |
 | Release Option | Bring the selected window to the front. |
 | Escape while you hold Option | Cancel the selection. |
@@ -32,7 +32,9 @@ Click the drops icon → **Settings…** to change the shortcut and the grid. Bl
 | Shortcuts | Shortcut that switches windows, key that goes back |
 | Appearance | Background, theme, preview size, grid, tiles, selection, tile labels |
 
-To change the shortcut, click it and press the new keys. Use Command, Option or Control with one key. You cannot include Shift. You cannot record a shortcut that macOS handles first, such as Command-Tab. BloodTab cannot always detect a shortcut that another app uses.
+To change the shortcut, click it and press the new keys. Use Command, Option or Control with one key. You cannot include Shift. You can use Command-Tab. BloodTab then replaces the macOS app switcher while it runs. BloodTab gets the keys before other apps, so do not use a shortcut that you need in another app.
+
+macOS hides the keys from BloodTab while you type in a password field. The shortcut does not work there, and Command-Tab opens the macOS app switcher.
 
 To change the key that goes back, click **Go back** and press a key, with or without Shift. BloodTab uses it together with the modifier keys of the main shortcut. The default is Shift with the main shortcut. To restore it, press Shift and the main key.
 

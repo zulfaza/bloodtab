@@ -1,12 +1,6 @@
 namespace bloodtab
 
-@repr(C) @derive(Copy)
-priv struct HotKey { signature: u32, id: u32 }
-
 priv extern service Keys {
-    fn target() -> Ref = "GetApplicationEventTarget"
-    fn register(code: u32, flags: u32, move key: HotKey, target: Ref, options: u32, mut handle: u64) -> i32 = "RegisterEventHotKey"
-    fn unregister(handle: Ref) -> i32 = "UnregisterEventHotKey"
     @objc_class("NSDate")
     fn date_class() -> Ref
     @objc("dateWithTimeIntervalSinceNow:")
@@ -21,11 +15,8 @@ priv extern service Keys {
     fn event_type(event: Ref) -> u64
     @objc("data1")
     fn event_data(event: Ref) -> i64
-    @objc("eventRef")
-    fn carbon(event: Ref) -> Option<Ref>
-    fn category(event: Ref) -> u32 = "GetEventClass"
-    fn kind(event: Ref) -> u32 = "GetEventKind"
-    fn parameter(event: Ref, name: u32, kind: u32, actual: u64, size: u32, used: u64, mut key: HotKey) -> i32 = "GetEventParameter"
+    @objc("postEvent:atStart:")
+    fn post(app: Ref, event: Ref, first: bool)
     fn flags(source: i32) -> u64 = "CGEventSourceFlagsState"
 }
 
@@ -33,18 +24,7 @@ priv extern service Keys {
 priv enum Recorder { Switch, Back }
 
 @derive(Copy)
-priv enum Input { Forward, Backward, Cancel, Settings, Record(Recorder), ResetShortcuts, ResetStyle, ChangeLogin, CheckUpdates, Other }
-
-priv fn bind_key(code: u32, flags: u32, id: u32) -> Option<Ref> needs { Keys } {
-    let handle: u64 = 0
-    let key = HotKey { signature: 0x42544142, id }
-    if Keys.register(code, flags, key, Keys.target(), 0, mut handle) != 0 { return .None }
-    .Some(Ref { raw: handle })
-}
-
-priv fn unbind(handle: Option<Ref>) needs { Keys } {
-    if handle is .Some(h) { let _ = Keys.unregister(h) }
-}
+priv enum Input { Forward, Backward, Cancel, Settings, Record(Recorder), ResetShortcuts, ResetStyle, ChangeLogin, CheckUpdates, TapClosed, Other }
 
 @derive(Copy)
 priv enum Wait { Forever, Seconds(f64) }
@@ -61,21 +41,18 @@ priv fn receive(wait: Wait) -> Input needs { Keys, UI } {
     let .Some(event) = next_event(wait) else { return .Other }
     if Keys.event_type(event) == 15 {
         return match Keys.event_data(event) {
+            0 => .Settings
             1 => .Record(.Switch)
             2 => .Record(.Back)
             3 => .ResetShortcuts
             4 => .ResetStyle
             5 => .ChangeLogin
             6 => .CheckUpdates
-            _ => .Settings
-        }
-    }
-    if Keys.carbon(event) is .Some(raw) && Keys.category(raw) == 0x6b657962 && Keys.kind(raw) == 5 {
-        let key = HotKey { signature: 0, id: 0 }
-        if Keys.parameter(raw, 0x2d2d2d2d, 0x686b6964, 0, 8, 0, mut key) == 0 && key.signature == 0x42544142 {
-            if key.id == 1 { return .Forward }
-            if key.id == 2 { return .Backward }
-            return .Cancel
+            7 => .Forward
+            8 => .Backward
+            9 => .Cancel
+            10 => .TapClosed
+            _ => .Other
         }
     }
     Keys.send(UI.shared(UI.application()), event)
@@ -121,7 +98,7 @@ priv fn choose(panel: Panel, list: Vec<Choice>, start: Start) -> Option<u64> nee
                 .Cancel => return .None
                 .Forward => selected = (selected + 1) % list.len()
                 .Backward => selected = (selected + list.len() - 1) % list.len()
-                .Settings | .Record(_) | .ResetShortcuts | .ResetStyle | .ChangeLogin | .CheckUpdates | .Other => continue
+                .Settings | .Record(_) | .ResetShortcuts | .ResetStyle | .ChangeLogin | .CheckUpdates | .TapClosed | .Other => continue
             }
             if selected < page.first || selected >= page.first + page_size(panel.style) { break }
             highlight(panel, selected)
@@ -130,20 +107,22 @@ priv fn choose(panel: Panel, list: Vec<Choice>, start: Start) -> Option<u64> nee
     .Some(selected)
 }
 
-priv fn cycle(mut panel: Panel, initial: Input) needs { Menu, Mac, UI, Prefs, Access, Keys, Capture, objc.BlockSys, std.sys.Stdio } {
+priv fn cycle(mut panel: Panel, keymap: u64, initial: Input) needs { Menu, Mac, UI, Prefs, Access, Keys, Capture, objc.BlockSys, std.sys.Stdio } {
     let list = choices(snapshot())
     if list.len() < 2 { return }
     let selected = if initial is .Backward { list.len() - 1 } else { 1 }
-    let held = load_shortcut().held
-    let cancel = bind_key(53, carbon_flags(held), 3)
-    defer unbind(cancel)
+    let shortcut = load_shortcut()
+    let held = shortcut.held
+    let bindings = shortcut_bindings(shortcut, load_back(shortcut))
+    store_keymap(keymap, .Grid { bindings, cancel: Combo { code: 53, modifiers: held } })
+    defer store_keymap(keymap, .Switch(bindings))
     let opened = std.perf.now_ns()
     while is_held(held) && std.perf.now_ns() - opened < 40000000 {
         match receive(.Seconds(0.005)) {
             .Cancel => return
             .Forward => selected = (selected + 1) % list.len()
             .Backward => selected = (selected + list.len() - 1) % list.len()
-            .Settings | .Record(_) | .ResetShortcuts | .ResetStyle | .ChangeLogin | .CheckUpdates | .Other => continue
+            .Settings | .Record(_) | .ResetShortcuts | .ResetStyle | .ChangeLogin | .CheckUpdates | .TapClosed | .Other => continue
         }
     }
     if is_held(held) {
@@ -157,21 +136,20 @@ priv fn cycle(mut panel: Panel, initial: Input) needs { Menu, Mac, UI, Prefs, Ac
     if selected != 0 && !select_choice(list[selected]) { std.sys.Stdio.eprintln("Cannot focus this window.") }
 }
 
-priv fn start_shortcuts(status: Ref) -> Shortcuts needs { Menu, Mac, UI, Prefs, Form, Keys, std.sys.Stdio } {
-    if !Mac.trusted() { return .Pending }
+priv fn apply_shortcut(status: Ref, keymap: u64) needs { Menu, UI, Prefs, Form, Mac } {
     let shortcut = load_shortcut()
-    let shortcuts = bind_shortcut(shortcut, load_back(shortcut))
-    if shortcuts is .Blocked {
-        Menu.title(status, text(c"Shortcut in use. Change it in Settings."))
-        std.sys.Stdio.eprintln("Cannot register the shortcut. Change it in Settings.")
-    } else {
-        Menu.title(status, Form.append(text(c"BloodTab — "), shortcut.label))
-        std.sys.Stdio.eprintln("BloodTab is ready. Press Control-C here to stop.")
-    }
-    shortcuts
+    store_keymap(keymap, .Switch(shortcut_bindings(shortcut, load_back(shortcut))))
+    if Mac.trusted() { Menu.title(status, Form.append(text(c"BloodTab — "), shortcut.label)) }
 }
 
-priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Login, Updates, Access, Keys, Typing, Capture, objc.BlockSys, std.sys.Stdio } {
+priv fn start_tap(status: Ref, keymap: u64) -> Tap needs { Menu, Mac, UI, Prefs, Form, Keys, Tapping, Capture, objc.BlockSys, std.sys.Stdio } {
+    if !Mac.trusted() || !open_tap(keymap) { return .Closed }
+    apply_shortcut(status, keymap)
+    std.sys.Stdio.eprintln("BloodTab is ready. Press Control-C here to stop.")
+    .Open
+}
+
+priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Login, Updates, Access, Keys, Tapping, Typing, Capture, objc.BlockSys, std.sys.Stdio } {
     let app = UI.shared(UI.application())
     let _ = UI.policy(app, 1)
     UI.launch(app)
@@ -180,40 +158,44 @@ priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Login, Updates, Access, 
     let status = status_menu(app)
     request_access(app)
     let panel = make_panel()
-    let shortcuts = Shortcuts.Pending
+    let keymap = std.hot.box_new_shared(Keymap.Off)
+    let tap = Tap.Closed
     let update: Option<Ref> = .None
     while true {
         let pool = UI.pool()
         defer UI.drain(pool)
-        if shortcuts is .Pending { shortcuts = start_shortcuts(status) }
+        if tap is .Closed { tap = start_tap(status, keymap) }
         if update is .Some(task) { update = finish_update_check(settings, task) }
-        let wait: Wait = if update is .Some(_) { .Seconds(0.25) } else if shortcuts is .Pending { .Seconds(1.0) } else { .Forever }
+        let wait: Wait = if update is .Some(_) { .Seconds(0.25) } else if tap is .Closed { .Seconds(1.0) } else { .Forever }
         let input = receive(wait)
         match input {
-            .Forward | .Backward => cycle(mut panel, input)
+            .Forward | .Backward => cycle(mut panel, keymap, input)
             .Settings => {
                 show_login(settings)
                 open_settings(settings.window)
             }
             .Record(recorder) => {
-                unbind_shortcut(shortcuts)
-                shortcuts = .Pending
+                store_keymap(keymap, .Record)
                 match recorder {
                     .Switch => record_shortcut(settings)
                     .Back => record_back(settings)
                 }
+                apply_shortcut(status, keymap)
                 show_shortcuts(settings)
             }
             .ResetShortcuts => {
-                unbind_shortcut(shortcuts)
-                shortcuts = .Pending
                 reset_shortcuts()
+                apply_shortcut(status, keymap)
                 show_shortcuts(settings)
             }
             .ResetStyle => reset_style()
             .ChangeLogin => change_login(settings)
             .CheckUpdates => {
                 if update is .None { update = .Some(start_update_check(settings)) }
+            }
+            .TapClosed => {
+                tap = .Closed
+                Menu.title(status, text(c"BloodTab — Permission required"))
             }
             .Cancel | .Other => continue
         }

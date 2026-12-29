@@ -1,0 +1,89 @@
+namespace bloodtab
+
+priv extern service Tapping {
+    @c_symbol("bloodtab_key_event")
+    fn callback() -> std.ffi.CFn<fn(u64, u32, Option<Ref>, u64) -> Option<Ref>>
+    fn create(location: u32, place: u32, options: u32, mask: u64, callback: std.ffi.CFn<fn(u64, u32, Option<Ref>, u64) -> Option<Ref>>, keymap: u64) -> Option<Ref> = "CGEventTapCreate"
+    fn enable(port: Ref, enabled: bool) = "CGEventTapEnable"
+    fn source(allocator: u64, port: Ref, order: i64) -> Ref = "CFMachPortCreateRunLoopSource"
+    fn invalidate(port: Ref) = "CFMachPortInvalidate"
+    fn current() -> Ref = "CFRunLoopGetCurrent"
+    fn add(run_loop: Ref, source: Ref, mode: Ref) = "CFRunLoopAddSource"
+    fn run() = "CFRunLoopRun"
+    fn stop(run_loop: Ref) = "CFRunLoopStop"
+    fn field(event: Ref, field: u32) -> i64 = "CGEventGetIntegerValueField"
+    fn flags(event: Ref) -> u64 = "CGEventGetFlags"
+    @objc("eventWithCGEvent:")
+    fn wrap(cls: Ref, event: Ref) -> Option<Ref>
+}
+
+@derive(Copy)
+priv enum Tap { Closed, Open }
+
+@derive(Copy, Eq)
+priv struct Combo { code: u32, modifiers: u64 }
+
+@derive(Copy)
+priv struct Bindings { forward: Combo, backward: Combo }
+
+@derive(Copy)
+priv enum Keymap { Off, Switch(Bindings), Grid { bindings: Bindings, cancel: Combo }, Record }
+
+priv fn store_keymap(handle: u64, next: Keymap) needs { Mac } {
+    while std.hot.try_with_box_mut<Keymap, ()>(handle, { mut keymap => keymap = next }) is .None { let _ = Mac.pause(10) }
+}
+
+priv fn load_keymap(handle: u64) -> Keymap needs { Mac } {
+    loop {
+        if std.hot.try_with_box<Keymap, Keymap>(handle, { keymap => keymap }) is .Some(keymap) { return keymap }
+        let _ = Mac.pause(10)
+    }
+}
+
+priv fn bound_event(bindings: Bindings, combo: Combo) -> Option<Ref> needs { Menu } {
+    if combo == bindings.forward { return .Some(input_event(7)) }
+    if combo == bindings.backward { return .Some(input_event(8)) }
+    .None
+}
+
+@c_fn("bloodtab_key_event")
+priv fn key_event(_proxy: u64, kind: u32, event: Option<Ref>, keymap: u64) -> Option<Ref> needs { Tapping, Keys, Menu, Mac, UI } {
+    if kind != 10 {
+        Tapping.stop(Tapping.current())
+        return event
+    }
+    let .Some(key) = event else { return .None }
+    let pool = UI.pool()
+    defer UI.drain(pool)
+    let combo = Combo { code: Tapping.field(key, 9).to_u32(), modifiers: Tapping.flags(key) & 0x1e0000 }
+    let message: Option<Ref> = match load_keymap(keymap) {
+        .Off => .None
+        .Switch(bindings) => bound_event(bindings, combo)
+        .Grid { bindings, cancel } => if combo == cancel { .Some(input_event(9)) } else { bound_event(bindings, combo) }
+        .Record => Tapping.wrap(Menu.event_class(), key)
+    }
+    let .Some(posted) = message else { return event }
+    Keys.post(UI.shared(UI.application()), posted, false)
+    .None
+}
+
+priv fn open_tap(keymap: u64) -> bool needs { Tapping, Keys, Menu, Mac, UI, Capture, objc.BlockSys } {
+    let .Some(port) = Tapping.create(1, 0, 0, 1024, Tapping.callback(), keymap) else { return false }
+    let block = Capture.worker { =>
+        let pool = UI.pool()
+        defer UI.drain(pool)
+        let source = Tapping.source(0, port, 0)
+        Tapping.add(Tapping.current(), source, text(c"kCFRunLoopDefaultMode"))
+        while Mac.trusted() {
+            Tapping.enable(port, true)
+            Tapping.run()
+        }
+        Tapping.invalidate(port)
+        Mac.release(source)
+        Mac.release(port)
+        Keys.post(UI.shared(UI.application()), input_event(10), false)
+    }
+    Capture.submit(Capture.queue(33, 0), block)
+    objc.once_block_release(move block)
+    true
+}
