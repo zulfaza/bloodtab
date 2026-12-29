@@ -112,14 +112,15 @@ Quit BloodTab. Drag `build/BloodTab.app` to Applications. The first update from 
 
 ## Website
 
-The site in `web/public` is static and has no build step. The deploy uses the [Cloudflare CLI](https://developers.cloudflare.com/cf/) (`cf`). Run these commands in `web`.
+The site in `web/public` is static and has no build step. To see it at `http://localhost:8000`, run this command in `web`:
 
 ```sh
 python3 -m http.server --directory public
-cf deploy public
 ```
 
-The first command shows the site at `http://localhost:8000`. The deploy command publishes to `bloodtab.makarima.dev`. The `makarima.dev` zone must be in the same Cloudflare account.
+The `Website` workflow checks each pull request that changes `web`. A push of such a change to `main` publishes the site to `bloodtab.makarima.dev` with the [Cloudflare CLI](https://developers.cloudflare.com/cf/). The workflow needs the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+
+To deploy by hand, run `cf deploy public` in `web`.
 
 ## Release
 
