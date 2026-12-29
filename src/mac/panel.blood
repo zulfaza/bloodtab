@@ -162,6 +162,7 @@ priv fn text(value: std.ffi.CStr) -> Ref needs { UI } {
 priv struct Tile { cache_key: Ref, title_key: Ref, view: Ref, icon: Ref, name: Ref, title: Ref, preview: Ref }
 priv struct Panel {
     previews: Ref
+    sources: Ref
     icons: Ref
     apps: Ref
     window: Ref
@@ -252,9 +253,11 @@ priv fn make_grid(window: Ref, root: Ref) -> Panel needs { Mac, Menu, UI, Access
     }
     let previews = UI.create(Capture.cache_class())
     Capture.limit(previews, 16)
+    let sources = UI.create(Capture.cache_class())
+    Capture.limit(sources, 64)
     let icons = UI.create(Capture.cache_class())
     Capture.limit(icons, 64)
-    Panel { previews, icons, apps: make_app_cache(), window, root, blur, glass, shade, tiles, style: load_style() }
+    Panel { previews, sources, icons, apps: make_app_cache(), window, root, blur, glass, shade, tiles, style: load_style() }
 }
 
 priv fn apply_style(mut panel: Panel, move next: Style) needs { UI } {

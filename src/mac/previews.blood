@@ -151,6 +151,51 @@ priv fn start_page(panel: Panel, list: Vec<Choice>, selected: u64) -> Page needs
     page
 }
 
+priv fn known_source(panel: Panel, window: Window) -> Option<Ref> needs { Access, Capture } {
+    let .Some(source) = Capture.get(panel.sources, preview_key(window)) else { return .None }
+    let .Some(size) = window.size else { return .None }
+    let frame = Capture.frame(source)
+    if frame.width == size.width && frame.height == size.height { .Some(source) } else { .None }
+}
+
+priv fn knows_page(page: Page, panel: Panel, list: Vec<Choice>) -> bool needs { Access, Capture } {
+    for i in 0..page_size(panel.style) {
+        if page.first + i >= list.len() { break }
+        if list[page.first + i] is .Visible(window) && known_source(panel, window) is .None { return false }
+    }
+    true
+}
+
+priv fn save_sources(content: Ref, panel: Panel, list: Vec<Choice>) needs { Access, Capture, Mac } {
+    let sources = Capture.windows(content)
+    for i in 0..Mac.count(sources) {
+        let source = Mac.item(sources, i)
+        let id = Capture.id(source)
+        for item in list {
+            if item is .Visible(window) && window.id == id { Capture.store(panel.sources, source, preview_key(window)) }
+        }
+    }
+}
+
+priv fn request_images(mut page: Page, panel: Panel, list: Vec<Choice>) needs { UI, Capture, Access, Keys, Menu, objc.BlockSys } {
+    let count = page_size(panel.style)
+    for offset in 0..count {
+        let j = (page.priority + offset) % count
+        if page.first + j >= list.len() { continue }
+        let .Visible(target) = list[page.first + j] else { continue }
+        let .Some(window) = Capture.get(panel.sources, preview_key(target)) else { continue }
+        if target.title is .None && Capture.title(window) is .Some(caption) && UI.length(caption) > 0 {
+            UI.text(panel.tiles[j].title, caption)
+            UI.flush(UI.transaction())
+        }
+        let frame = Capture.frame(window)
+        if frame.width >= 1.0 && frame.height >= 1.0 {
+            page.pending.push(request_image(Request { cache: page.cache, window, index: j, tile: panel.tiles[j], header: header_height(panel.style) }))
+        }
+    }
+    page.state = .Images
+}
+
 priv fn load_page(mut page: Page, panel: Panel, list: Vec<Choice>) needs { UI, Capture, Mac, Access, Keys, Menu, objc.BlockSys } {
     for i in 0..page_size(panel.style) {
         if page.first + i >= list.len() { break }
@@ -161,12 +206,17 @@ priv fn load_page(mut page: Page, panel: Panel, list: Vec<Choice>) needs { UI, C
         }
     }
     if Capture.allowed() {
+        if knows_page(page, panel, list) {
+            request_images(mut page, panel, list)
+            return
+        }
         let block = save_result(page.cache, text(c"content"))
         Capture.request(Capture.content_class(), true, true, block)
         objc.once_block_release(move block)
         page.state = .Content
     } else {
         Capture.clear(panel.previews)
+        Capture.clear(panel.sources)
         show_missing_icons(panel)
         page.state = .Done
     }
@@ -219,27 +269,8 @@ priv fn update_page(mut page: Page, panel: Panel, list: Vec<Choice>) needs { UI,
     if page.state is .Idle || page.state is .Done { return }
     if page.state is .Content {
         let .Some(content) = Capture.get(page.cache, text(c"content")) else { return }
-        let windows = Capture.windows(content)
-        let count = page_size(panel.style)
-        for offset in 0..count {
-            let j = (page.priority + offset) % count
-            if page.first + j >= list.len() { continue }
-            let .Visible(target) = list[page.first + j] else { continue }
-            for i in 0..Mac.count(windows) {
-                let window = Mac.item(windows, i)
-                if target.id != Capture.id(window) { continue }
-                if target.title is .None && Capture.title(window) is .Some(caption) && UI.length(caption) > 0 {
-                    UI.text(panel.tiles[j].title, caption)
-                    UI.flush(UI.transaction())
-                }
-                let frame = Capture.frame(window)
-                if frame.width >= 1.0 && frame.height >= 1.0 {
-                    page.pending.push(request_image(Request { cache: page.cache, window, index: j, tile: panel.tiles[j], header: header_height(panel.style) }))
-                }
-                break
-            }
-        }
-        page.state = .Images
+        save_sources(content, panel, list)
+        request_images(mut page, panel, list)
     }
     let before = page.pending.len()
     let i = before
