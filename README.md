@@ -87,7 +87,7 @@ Quit BloodTab. Drag `build/BloodTab.app` to Applications. The first update from 
 Push a version tag to publish a release. The tag must have the form `vMAJOR.MINOR.PATCH`.
 
 ```sh
-git tag v0.1.0
+git tag -m "BloodTab 0.1.0" v0.1.0
 git push origin v0.1.0
 ```
 
