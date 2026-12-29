@@ -1,0 +1,6 @@
+These icons belong to their projects. BloodTab shows them only for attribution.
+Both are resized to 128 x 128 pixels. Both projects use the GNU General Public License, version 3:
+https://www.gnu.org/licenses/gpl-3.0.html
+
+alttab.png    AltTab by lwouis    https://github.com/lwouis/alt-tab-macos
+dockdoor.png  DockDoor by ejbills    https://github.com/ejbills/DockDoor
