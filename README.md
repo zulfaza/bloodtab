@@ -42,7 +42,7 @@ Click the drops icon in the menu bar to check the status, open **Settings…**, 
 | Section | Controls |
 | --- | --- |
 | General | Launch at login, check for updates, quit |
-| Shortcuts | Switch windows, switch in active app, go back |
+| Shortcuts | Switch windows, switch in active app, previous item |
 | Filters | Hide apps, hide windows by title |
 | Appearance | Background, theme, preview size, grid, tiles, selection, tile labels |
 | Permissions | Switch windows, show previews and titles |

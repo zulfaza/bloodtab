@@ -218,7 +218,7 @@ priv fn card(mut sheet: Sheet, spec: Card) needs { UI, Form } {
     sheet.y -= if sheet.fresh { 18.0 } else { 38.0 }
     let heading = label(sheet.root, UI.bold(UI.font(), 13.0), Form.primary(UI.color()))
     UI.text(heading, text(spec.title))
-    UI.position(heading, Rect { x: 28.0, y: sheet.y, width: 440.0, height: 18.0 })
+    UI.position(heading, Rect { x: 32.0, y: sheet.y, width: 436.0, height: 18.0 })
     sheet.y -= 8.0
     card_body(mut sheet, spec.rows)
 }
@@ -292,7 +292,7 @@ priv fn segments(sheet: Sheet, setting: Setting, labels: Vec<std.ffi.CStr>) need
     let control = UI.create(Form.segments_class())
     Form.segment_count(control, labels.len().to_i64())
     for i in 0..labels.len() { Form.segment(control, text(labels[i]), i.to_i64()) }
-    UI.position(control, Rect { x: 228.0, y: sheet.y + 6.0, width: 240.0, height: 26.0 })
+    UI.position(control, Rect { x: 220.0, y: sheet.y + 6.0, width: 248.0, height: 26.0 })
     UI.add(sheet.root, control)
     bind_setting(control, Binding { property: c"selectedIndex", setting, transformer: .None })
 }
@@ -379,7 +379,7 @@ priv fn recorder_row(mut sheet: Sheet, app: Ref, spec: RecorderRow) -> KeyButton
 
 priv fn pane_note(sheet: Sheet) -> Ref needs { UI, Form } {
     let note = label(sheet.root, UI.regular(UI.font(), 11.0), Form.secondary(UI.color()))
-    UI.position(note, Rect { x: 28.0, y: sheet.y - 24.0, width: 444.0, height: 16.0 })
+    UI.position(note, Rect { x: 32.0, y: sheet.y - 24.0, width: 436.0, height: 16.0 })
     note
 }
 
@@ -414,11 +414,11 @@ priv fn shortcut_pane(app: Ref) -> (Ref, KeyButton, KeyButton, KeyButton, Ref) n
     card(mut sheet, Card { title: c"Open the grid", rows: 3 })
     let recorder = recorder_row(mut sheet, app, RecorderRow { title: c"Switch windows", description: c"Switch windows shortcut", code: 1 })
     let app_recorder = recorder_row(mut sheet, app, RecorderRow { title: c"Switch in active app", description: c"Switch in active app shortcut", code: 16 })
-    let back_recorder = recorder_row(mut sheet, app, RecorderRow { title: c"Go back", description: c"Go back shortcut", code: 2 })
+    let back_recorder = recorder_row(mut sheet, app, RecorderRow { title: c"Previous item", description: c"Previous item shortcut", code: 2 })
     let note = pane_note(sheet)
-    sheet.y -= 24.0
+    Menu.title(action_button(sheet, input_action(app, 3), sheet.y - 33.0), text(c"Reset to Defaults"))
+    sheet.y -= 32.0
     grid_keys_card(mut sheet)
-    Menu.title(action_button(sheet, input_action(app, 3), sheet.y - 42.0), text(c"Reset to Defaults"))
     (sheet.root, recorder, app_recorder, back_recorder, note)
 }
 
@@ -544,7 +544,7 @@ priv fn show_shortcuts(settings: SettingsWindow) needs { UI, Form, Prefs, Menu, 
         .None => show_prompt(settings.app_recorder, c"Not set")
     }
     show_keys(settings.back_recorder, back_names(shortcut, load_back(shortcut)))
-    UI.text(settings.note, text(c"Hold the shortcut to show the grid. Go back selects the previous item."))
+    UI.text(settings.note, text(c"Hold the shortcut to show the grid."))
 }
 
 priv fn open_settings(window: Ref) needs { UI, Form, Menu } {
