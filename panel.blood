@@ -1,0 +1,132 @@
+namespace bloodtab
+
+@repr(C) @derive(Copy)
+priv struct Rect { x: f64, y: f64, width: f64, height: f64 }
+
+priv extern service UI {
+    @objc("numberWithInt:")
+    fn number(cls: Ref, n: i32) -> Ref
+    @objc("stringValue")
+    fn describe(number: Ref) -> Ref
+    fn pool() -> Ref = "objc_autoreleasePoolPush"
+    fn drain(pool: Ref) = "objc_autoreleasePoolPop"
+    @objc_class("NSApplication")
+    fn application() -> Ref
+    @objc("sharedApplication")
+    fn shared(cls: Ref) -> Ref
+    @objc("setActivationPolicy:")
+    fn policy(app: Ref, policy: i64) -> bool
+    @objc("finishLaunching")
+    fn launch(app: Ref)
+    @objc_class("NSPanel")
+    fn panel() -> Ref
+    @objc("setHidesOnDeactivate:")
+    fn auto_hide(panel: Ref, hide: bool)
+    @objc_class("CATransaction")
+    fn transaction() -> Ref
+    @objc("flush")
+    fn flush(cls: Ref)
+    @objc("new")
+    fn create(cls: Ref) -> Ref
+    @objc("setStyleMask:")
+    fn style(panel: Ref, mask: u64)
+    @objc("setLevel:")
+    fn level(panel: Ref, level: i64)
+    @objc("setIgnoresMouseEvents:")
+    fn ignore(panel: Ref, ignore: bool)
+    @objc("setFrame:display:")
+    fn frame(panel: Ref, move rect: Rect, display: bool)
+    @objc("center")
+    fn center(panel: Ref)
+    @objc("contentView")
+    fn content(panel: Ref) -> Ref
+    @objc("addSubview:")
+    fn add(view: Ref, child: Ref)
+    @objc("orderFrontRegardless")
+    fn show(panel: Ref)
+    @objc("orderOut:")
+    fn hide(panel: Ref, sender: Option<Ref>)
+    @objc("display")
+    fn display(panel: Ref)
+    @objc_class("NSTextField")
+    fn field() -> Ref
+    @objc("labelWithString:")
+    fn label(cls: Ref, text: Ref) -> Ref
+    @objc("setFrame:")
+    fn position(view: Ref, move rect: Rect)
+    @objc("setStringValue:")
+    fn text(label: Ref, text: Ref)
+    @objc("setLineBreakMode:")
+    fn truncate(label: Ref, mode: u64)
+    @objc_class("NSFont")
+    fn font() -> Ref
+    @objc("boldSystemFontOfSize:")
+    fn bold(cls: Ref, size: f64) -> Ref
+    @objc("systemFontOfSize:")
+    fn regular(cls: Ref, size: f64) -> Ref
+    @objc("setFont:")
+    fn set_font(label: Ref, font: Ref)
+    @objc_class("NSColor")
+    fn color() -> Ref
+    @objc("controlAccentColor")
+    fn accent(cls: Ref) -> Ref
+    @objc("labelColor")
+    fn normal(cls: Ref) -> Ref
+    @objc("setTextColor:")
+    fn tint(label: Ref, color: Ref)
+    @objc("stringByAppendingString:")
+    fn append(text: Ref, other: Ref) -> Ref
+    @objc("length")
+    fn length(text: Ref) -> u64
+    @objc("stringWithUTF8String:")
+    fn utf8(cls: Ref, value: std.ffi.CStr) -> Ref
+    @objc_class("NSString")
+    fn string_class() -> Ref
+}
+
+priv fn text(value: std.ffi.CStr) -> Ref needs { UI } {
+    UI.utf8(UI.string_class(), value)
+}
+
+priv struct Panel { window: Ref, rows: Vec<Ref> }
+
+priv fn make_panel() -> Panel needs { UI } {
+    let window = UI.create(UI.panel())
+    UI.style(window, 128)
+    UI.auto_hide(window, false)
+    UI.level(window, 25)
+    UI.ignore(window, true)
+    let rows = Vec<Ref>.new()
+    for _ in 0..10 {
+        let row = UI.label(UI.field(), text(c""))
+        UI.truncate(row, 4)
+        UI.add(UI.content(window), row)
+        rows.push(row)
+    }
+    Panel { window, rows }
+}
+
+priv fn present(panel: Panel, list: Vec<Window>, selected: u64) needs { UI } {
+    let count = if list.len() < panel.rows.len() { list.len() } else { panel.rows.len() }
+    let first = selected / count * count
+    let height = 24.0 + count.to_f64() * 34.0
+    UI.frame(panel.window, Rect { x: 0.0, y: 0.0, width: 480.0, height }, false)
+    UI.center(panel.window)
+    for i in 0..count {
+        let row = panel.rows[i]
+        let index = first + i
+        UI.position(row, Rect { x: 18.0, y: height - 40.0 - i.to_f64() * 34.0, width: 444.0, height: 22.0 })
+        if index >= list.len() {
+            UI.text(row, text(c""))
+            continue
+        }
+        let active = index == selected
+        UI.set_font(row, if active { UI.bold(UI.font(), 16.0) } else { UI.regular(UI.font(), 16.0) })
+        UI.tint(row, if active { UI.accent(UI.color()) } else { UI.normal(UI.color()) })
+        let prefix = if active { text(c"›   ") } else { text(c"    ") }
+        UI.text(row, UI.append(prefix, list[index].name))
+    }
+    UI.show(panel.window)
+    UI.display(panel.window)
+    UI.flush(UI.transaction())
+}

@@ -1,0 +1,108 @@
+namespace bloodtab
+
+@repr(C) @derive(Copy)
+priv struct HotKey { signature: u32, id: u32 }
+
+priv extern service Keys {
+    fn target() -> Ref = "GetApplicationEventTarget"
+    fn register(code: u32, flags: u32, move key: HotKey, target: Ref, options: u32, mut handle: u64) -> i32 = "RegisterEventHotKey"
+    fn unregister(handle: Ref) -> i32 = "UnregisterEventHotKey"
+    fn receive(count: u32, types: u64, timeout: f64, remove: bool, mut event: u64) -> i32 = "ReceiveNextEvent"
+    fn release(event: Ref) = "ReleaseEvent"
+    fn category(event: Ref) -> u32 = "GetEventClass"
+    fn kind(event: Ref) -> u32 = "GetEventKind"
+    fn parameter(event: Ref, name: u32, kind: u32, actual: u64, size: u32, used: u64, mut key: HotKey) -> i32 = "GetEventParameter"
+    fn send(event: Ref, target: Ref) -> i32 = "SendEventToEventTarget"
+    fn dispatcher() -> Ref = "GetEventDispatcherTarget"
+    fn flags(source: i32) -> u64 = "CGEventSourceFlagsState"
+}
+
+@derive(Copy)
+priv enum Input { Forward, Backward, Cancel, Failed, Other }
+
+priv fn bind_key(code: u32, flags: u32, id: u32) -> Option<Ref> needs { Keys } {
+    let handle: u64 = 0
+    let key = HotKey { signature: 0x42544142, id }
+    if Keys.register(code, flags, key, Keys.target(), 0, mut handle) != 0 { return .None }
+    .Some(Ref { raw: handle })
+}
+
+priv fn unbind(handle: Option<Ref>) needs { Keys } {
+    if handle is .Some(h) { let _ = Keys.unregister(h) }
+}
+
+priv fn receive(timeout: f64) -> Input needs { Keys } {
+    let ptr: u64 = 0
+    let status = Keys.receive(0, 0, timeout, true, mut ptr)
+    if status == -9876 { return .Other }
+    if status != 0 { return if timeout < 0.0 { .Failed } else { .Other } }
+    let event = Ref { raw: ptr }
+    defer Keys.release(event)
+    if Keys.category(event) == 0x6b657962 && Keys.kind(event) == 5 {
+        let key = HotKey { signature: 0, id: 0 }
+        if Keys.parameter(event, 0x2d2d2d2d, 0x686b6964, 0, 8, 0, mut key) == 0 && key.signature == 0x42544142 {
+            if key.id == 1 { return .Forward }
+            if key.id == 2 { return .Backward }
+            return .Cancel
+        }
+    }
+    let _ = Keys.send(event, Keys.dispatcher())
+    .Other
+}
+
+priv fn cycle(panel: Panel, initial: Input) needs { Mac, UI, Access, Keys, std.sys.Stdio } {
+    let list = snapshot()
+    if list.len() < 2 { return }
+    let selected = if initial is .Backward { list.len() - 1 } else { 1 }
+    let cancel = bind_key(53, 2048, 3)
+    defer unbind(cancel)
+    let opened = std.perf.now_ns()
+    let visible = false
+    while (Keys.flags(0) & 0x80000) != 0 {
+        let pool = UI.pool()
+        defer UI.drain(pool)
+        if !visible && std.perf.now_ns() - opened >= 80000000 {
+            present(panel, list, selected)
+            visible = true
+        }
+        match receive(0.005) {
+            .Cancel | .Failed => {
+                UI.hide(panel.window, .None)
+                return
+            }
+            .Forward => selected = (selected + 1) % list.len()
+            .Backward => selected = (selected + list.len() - 1) % list.len()
+            .Other => continue
+        }
+        if visible { present(panel, list, selected) }
+    }
+    if visible { UI.hide(panel.window, .None) }
+    if selected != 0 && !focus(list[selected]) { std.sys.Stdio.eprintln("Cannot focus this window.") }
+}
+
+priv fn run() -> u8 needs { Mac, UI, Access, Keys, std.sys.Stdio } {
+    if !Mac.trusted() {
+        std.sys.Stdio.eprintln("Allow Accessibility access in System Settings. Then restart BloodTab.")
+        return 1
+    }
+    let app = UI.shared(UI.application())
+    let _ = UI.policy(app, 1)
+    UI.launch(app)
+    let forward = bind_key(48, 2048, 1)
+    defer unbind(forward)
+    let backward = bind_key(48, 2560, 2)
+    defer unbind(backward)
+    if forward is .None || backward is .None {
+        std.sys.Stdio.eprintln("Cannot register Option-Tab or Shift-Option-Tab. Check other shortcuts.")
+        return 1
+    }
+    let panel = make_panel()
+    std.sys.Stdio.eprintln("BloodTab is ready. Press Option-Tab. Press Control-C here to stop.")
+    loop {
+        let pool = UI.pool()
+        defer UI.drain(pool)
+        let input = receive(-1.0)
+        if input is .Failed { return 1 }
+        if input is .Forward | .Backward { cycle(panel, input) }
+    }
+}

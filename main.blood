@@ -1,0 +1,154 @@
+namespace bloodtab
+
+@repr(transparent) @derive(Copy)
+priv struct Ref { priv raw: u64 }
+
+priv extern service Mac {
+    fn pause(us: u32) -> i32 = "usleep"
+    @objc_class("NSRunningApplication")
+    fn running_app() -> Ref
+    @objc("runningApplicationWithProcessIdentifier:")
+    fn process(cls: Ref, pid: i32) -> Option<Ref>
+    @objc("activationPolicy")
+    fn policy(app: Ref) -> i64
+    fn trusted() -> bool = "AXIsProcessTrusted"
+    fn windows(options: u32, relative: u32) -> Option<Ref> = "CGWindowListCopyWindowInfo"
+    fn count(array: Ref) -> i64 = "CFArrayGetCount"
+    fn item(array: Ref, index: i64) -> Ref = "CFArrayGetValueAtIndex"
+    fn string(allocator: u64, value: std.ffi.CStr, encoding: u32) -> Ref = "CFStringCreateWithCString"
+    fn value(dict: Ref, key: Ref) -> Option<Ref> = "CFDictionaryGetValue"
+    fn number(value: Ref, kind: i64, mut result: i32) -> bool = "CFNumberGetValue"
+    fn release(obj: Ref) = "CFRelease"
+}
+
+priv fn key(name: std.ffi.CStr) -> Ref needs { Mac } {
+    Mac.string(0, name, 0x08000100)
+}
+
+priv fn integer(dict: Ref, field: Ref) -> Option<i32> needs { Mac } {
+    let .Some(value) = Mac.value(dict, field) else { return .None }
+    let n: i32 = 0
+    if Mac.number(value, 3, mut n) { .Some(n) } else { .None }
+}
+
+@derive(Copy)
+priv struct Window { pid: i32, id: u32, name: Ref }
+
+priv fn snapshot() -> Vec<Window> needs { Mac, UI, Access } {
+    let result = Vec<Window>.new()
+    let .Some(list) = Mac.windows(17, 0) else { return result }
+    defer Mac.release(list)
+    let layer = key(c"kCGWindowLayer")
+    defer Mac.release(layer)
+    let owner = key(c"kCGWindowOwnerPID")
+    defer Mac.release(owner)
+    let number = key(c"kCGWindowNumber")
+    defer Mac.release(number)
+    let app_name = key(c"kCGWindowOwnerName")
+    defer Mac.release(app_name)
+    let title = key(c"kCGWindowName")
+    defer Mac.release(title)
+    for i in 0..Mac.count(list) {
+        let dict = Mac.item(list, i)
+        if integer(dict, layer) != .Some(0) { continue }
+        let .Some(pid) = integer(dict, owner) else { continue }
+        let .Some(id) = integer(dict, number) else { continue }
+        if pid <= 0 || id <= 0 { continue }
+        let .Some(app) = Mac.process(Mac.running_app(), pid) else { continue }
+        if Mac.policy(app) != 0 { continue }
+        let .Some(owner_name) = Mac.value(dict, app_name) else { continue }
+        let name = UI.append(text(c" "), owner_name)
+        if Mac.value(dict, title) is .Some(caption) && UI.length(caption) > 0 {
+            name = UI.append(UI.append(name, text(c"   —   ")), caption)
+        } else {
+            name = UI.append(name, UI.append(text(c"   #"), UI.describe(UI.number(Access.number_class(), id))))
+        }
+        result.push(Window { pid, id: id.to_u32(), name })
+    }
+    result
+}
+
+priv extern service Access {
+    fn app(pid: i32) -> Ref = "AXUIElementCreateApplication"
+    fn timeout(app: Ref, seconds: f32) -> i32 = "AXUIElementSetMessagingTimeout"
+    fn attribute(obj: Ref, name: Ref, mut result: u64) -> i32 = "AXUIElementCopyAttributeValue"
+    fn window_id(obj: Ref, mut id: u32) -> i32 = "_AXUIElementGetWindow"
+    fn set(obj: Ref, name: Ref, value: Ref) -> i32 = "AXUIElementSetAttributeValue"
+    fn action(obj: Ref, name: Ref) -> i32 = "AXUIElementPerformAction"
+    @objc_class("NSNumber")
+    fn number_class() -> Ref
+    @objc("numberWithBool:")
+    fn boolean(cls: Ref, value: bool) -> Ref
+}
+
+priv fn focus(target: Window) -> bool needs { Mac, Access } {
+    let app = Access.app(target.pid)
+    defer Mac.release(app)
+    let _ = Access.timeout(app, 0.15)
+    let windows = key(c"AXWindows")
+    defer Mac.release(windows)
+    let ptr: u64 = 0
+    if Access.attribute(app, windows, mut ptr) != 0 { return false }
+    let list = Ref { raw: ptr }
+    defer Mac.release(list)
+    for i in 0..Mac.count(list) {
+        let window = Mac.item(list, i)
+        let id: u32 = 0
+        if Access.window_id(window, mut id) != 0 || id != target.id { continue }
+        let raise = key(c"AXRaise")
+        defer Mac.release(raise)
+        let front = key(c"AXFrontmost")
+        defer Mac.release(front)
+        if Access.action(window, raise) != 0 { return false }
+        return Access.set(app, front, Access.boolean(Access.number_class(), true)) == 0
+    }
+    false
+}
+
+priv fn switch_once(list: Vec<Window>) -> u8 needs { Mac, UI, Access, std.sys.Stdio } {
+    if list.len() < 2 {
+        std.sys.Stdio.eprintln("Open at least two windows.")
+        return 1
+    }
+    let start = std.perf.now_ns()
+    if !focus(list[1]) {
+        std.sys.Stdio.eprintln("Cannot focus this window. Check Accessibility access.")
+        return 1
+    }
+    while std.perf.now_ns() - start < 500000000 {
+        let pool = UI.pool()
+        defer UI.drain(pool)
+        let after = snapshot()
+        if after.len() > 0 && after[0].id == list[1].id {
+            std.sys.Stdio.eprintln("Window reached the front in ${(std.perf.now_ns() - start) / 1000} us.")
+            return 0
+        }
+        let _ = Mac.pause(2000)
+    }
+    std.sys.Stdio.eprintln("Cannot confirm the switch within 500 ms.")
+    1
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
+    provide { Mac, Access, UI, Keys } {
+        let pool = UI.pool()
+        defer UI.drain(pool)
+        let args = std.os.args()
+        if args.len() == 0 { return run() }
+        if args.len() == 1 && args[0] == "--next" { return switch_once(snapshot()) }
+        if args.len() == 1 && args[0] == "--check" {
+            let list = snapshot()
+            let start = std.perf.now_ns()
+            for _ in 0..100 {
+                let iteration = UI.pool()
+                defer UI.drain(iteration)
+                let _ = snapshot()
+            }
+            let mean = (std.perf.now_ns() - start) / 100000
+            std.sys.Stdio.eprintln("Windows: ${list.len()}, mean scan: $mean us, Accessibility: ${Mac.trusted()}")
+            return 0
+        }
+        std.sys.Stdio.eprintln("Usage: bloodtab [--check | --next]")
+        return 2
+    }
+}
