@@ -32,13 +32,21 @@ Use [Blood 0.0.26 for macOS arm64](https://github.com/anomalyco/blood/releases/t
 
 The local `objc` package adapts the [Blood 0.0.26 block code](https://github.com/anomalyco/blood/blob/v0.0.26/pkg/objc/block.blood) for one-shot callbacks. The compiler rejects the full external package because its class builder requires `std.Unsafe`.
 
+Select your personal Apple Development certificate once per checkout. Run `security find-identity -v -p codesigning`. Copy the 40-character fingerprint of the personal certificate. Replace `FINGERPRINT` below.
+
+```sh
+git config --local bloodtab.signingIdentity FINGERPRINT
+```
+
+Build the app with the same certificate for each update.
+
 ```sh
 blood check
 blood lint
 ./build-app.sh
 ```
 
-Quit BloodTab. Drag `build/BloodTab.app` to Applications. The build uses an ad hoc signature. After an update, macOS can ask for permission again.
+Quit BloodTab. Drag `build/BloodTab.app` to Applications. The first update from an ad hoc build can require new permissions. Keep the same signing identity and bundle identifier for later updates.
 
 ## Measure
 
