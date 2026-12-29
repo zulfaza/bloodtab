@@ -29,7 +29,30 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
         let pool = UI.pool()
         defer UI.drain(pool)
         let args = std.os.args()
-        if args.len() == 0 { return run() }
+        if args.len() == 0 {
+            let home = std.os.env("HOME") ?? ""
+            if home == "" {
+                std.sys.Stdio.eprintln("Cannot find the home directory.")
+                return 1
+            }
+            provide { std.os.Libc } {
+                let flags = std.os.O_CREAT | std.os.O_RDWR | std.os.O_EXLOCK | std.os.O_NONBLOCK
+                let lock = try {
+                    std.os.open("$home/Library/Application Support/local.bloodtab.BloodTab.lock", flags, 0o600)?
+                } catch {
+                    std.os.Errno { code } => {
+                        if code == std.os.EAGAIN {
+                            std.sys.Stdio.eprintln("BloodTab is already running.")
+                            return 0
+                        }
+                        std.sys.Stdio.eprintln("Cannot lock BloodTab (errno $code).")
+                        return 1
+                    }
+                }
+                defer std.os.close_quiet(move lock)
+                return run()
+            }
+        }
         if args.len() == 1 && args[0] == "--next" { return switch_once(snapshot()) }
         if args.len() == 1 && args[0] == "--check" {
             let list = snapshot()
