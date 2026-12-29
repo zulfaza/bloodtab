@@ -147,7 +147,7 @@ Run `/Applications/BloodTab.app/Contents/MacOS/BloodTab --next` to switch once. 
 
 Start the three apps from Applications. Set BloodTab to Option-Tab, DockDoor to Command-Tab and AltTab to Control-Tab. Close other copies. Give the terminal Accessibility access.
 
-Run `swift scripts/benchmark.swift`. Do not use the keyboard or mouse for about 45 seconds. The script sends the three shortcuts and uses Escape to cancel each selection. A different shortcut or an interruption can change the active window.
+Run `swift scripts/benchmark.swift`. Do not use the keyboard or mouse for about 45 seconds. The script sends the three shortcuts and uses Escape to cancel each selection. To measure one app, add its name: `swift scripts/benchmark.swift BloodTab`. A different shortcut or an interruption can change the active window.
 
 The script measures allocated app size in KiB and idle CPU use over five seconds. It measures the physical memory footprint and CPU time of each main process. It excludes helpers and WindowServer.
 
@@ -155,13 +155,15 @@ After a warm-up, the script runs ten trials per app. Each trial holds the switch
 
 These results are from one Mac: Apple M4, macOS 27.3.1, 29 December 2026. For AltTab and DockDoor, each time and each CPU value is the middle of two medians, from two runs in opposite app order. For BloodTab, they are the middle of three medians, from later runs on the same day with BloodTab only.
 
+The row for CPU time is newer. It is for the BloodTab version after 0.2.1, which is not released yet. BloodTab 0.2.1 uses 52 ms in the same test. Each value is the middle of two medians. BloodTab and AltTab did not run at the same time. With all three apps open, BloodTab and AltTab both use 33 ms, because AltTab reads the accessibility data of BloodTab and BloodTab must answer. The values for DockDoor are from the runs with all three apps.
+
 | | BloodTab 0.2.1 | AltTab 11.12.0 | DockDoor 1.42.8b2 |
 | --- | --- | --- | --- |
 | App size | 0.8 MiB | 12 MiB | 40 MiB |
 | Peak memory | 50 MiB | 72 MiB | 75 MiB |
 | Idle CPU | 0.0% | 0.1% | 0.4% |
 | Time to open | 56 ms | 126 ms | 190 ms |
-| CPU time for each use | 60 ms | 32 ms | 103 ms |
+| CPU time for each use | 23 ms | 32 ms | 90 ms |
 
 AltTab waits 100 ms by default before it opens. With this delay set to 0, AltTab opened in 25 ms.
 
