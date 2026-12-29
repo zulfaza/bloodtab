@@ -71,6 +71,8 @@ priv enum Setting {
     BackName
     HiddenApps
     HiddenTitles
+    NextUpdateCheck
+    NewVersion
 }
 
 priv fn setting_key(setting: Setting) -> Ref needs { UI } {
@@ -101,6 +103,8 @@ priv fn setting_key(setting: Setting) -> Ref needs { UI } {
         .BackName => c"backName"
         .HiddenApps => c"hiddenApps"
         .HiddenTitles => c"hiddenTitles"
+        .NextUpdateCheck => c"nextUpdateCheck"
+        .NewVersion => c"newVersion"
     })
 }
 

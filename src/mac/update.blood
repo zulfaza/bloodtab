@@ -33,25 +33,76 @@ priv extern service Updates {
     fn suffix(value: Ref, start: u64) -> Ref
     @objc("compare:options:")
     fn compare(value: Ref, other: Ref, options: u64) -> i64
+    fn now() -> f64 = "CFAbsoluteTimeGetCurrent"
 }
 
 @derive(Copy)
 priv enum Release { Current, Newer(Ref), Missing, Failed }
 
 @derive(Copy)
-priv enum Update { Idle, Checking(Ref), Installing(Ref), Restarting }
+priv enum Update { Idle, DailyCheck(Ref), Checking(Ref), Installing(Ref), Restarting }
 
 priv fn app_version() -> Ref needs { UI, Updates } {
     let bundle = Updates.main_bundle(Updates.bundle_class())
     Updates.info(bundle, text(c"CFBundleShortVersionString")) ?? text(c"0")
 }
 
-priv fn start_update_check(settings: SettingsWindow) -> Ref needs { UI, Menu, Capture, Updates } {
-    UI.text(settings.general_note, text(c"Checking for updates…"))
+priv fn is_newer(version: Ref) -> bool needs { UI, Updates } {
+    let numeric: u64 = 64
+    Updates.compare(version, app_version(), numeric) == 1
+}
+
+priv const HOUR: f64 = 3600.0
+priv const DAY: f64 = 86400.0
+
+priv fn plan_check(seconds: f64) needs { UI, Prefs, Access, Updates } {
+    let time = Prefs.boxed(Access.number_class(), Updates.now() + seconds)
+    Prefs.put(Prefs.shared(Prefs.class()), time, setting_key(.NextUpdateCheck))
+}
+
+priv fn time_to_check() -> f64 needs { UI, Prefs, Updates } {
+    let left = Prefs.number(Prefs.shared(Prefs.class()), setting_key(.NextUpdateCheck)) - Updates.now()
+    if left > DAY { 0.0 } else { left }
+}
+
+priv fn show_new_version(item: Ref) needs { UI, Form, Menu, Prefs, Updates } {
+    let stored = Prefs.string(Prefs.shared(Prefs.class()), setting_key(.NewVersion))
+    if stored is .Some(version) && is_newer(version) {
+        Menu.title(item, Form.append(text(c"Update to Version "), version))
+        UI.hide_view(item, false)
+    } else {
+        UI.hide_view(item, true)
+    }
+}
+
+priv fn record_release(item: Ref, release: Release) needs { UI, Form, Menu, Prefs, Access, Updates } {
+    let prefs = Prefs.shared(Prefs.class())
+    match release {
+        .Failed => return
+        .Newer(version) => Prefs.put(prefs, version, setting_key(.NewVersion))
+        .Current | .Missing => Prefs.remove(prefs, setting_key(.NewVersion))
+    }
+    plan_check(DAY)
+    show_new_version(item)
+}
+
+priv fn start_check() -> Ref needs { UI, Menu, Prefs, Access, Capture, Updates } {
+    plan_check(HOUR)
     let latest = Menu.url(Menu.url_class(), text(c"https://github.com/zulfaza/bloodtab/releases/latest"))
     let task = Capture.retain(Updates.task(Updates.session(Updates.session_class()), latest))
     Updates.start(task)
     task
+}
+
+priv fn request_update(settings: SettingsWindow, update: Update) -> Update needs { UI, Menu, Prefs, Access, Login, Capture, Updates } {
+    let task = match update {
+        .Idle => start_check()
+        .DailyCheck(task) => task
+        .Checking(_) | .Installing(_) | .Restarting => return update
+    }
+    show_login(settings)
+    UI.text(settings.general_note, text(c"Checking for updates…"))
+    .Checking(task)
 }
 
 priv fn read_release(task: Ref) -> Release needs { UI, Updates } {
@@ -63,14 +114,22 @@ priv fn read_release(task: Ref) -> Release needs { UI, Updates } {
     let tag = Updates.last_part(page)
     if Updates.equals(tag, text(c"releases")) { return .Missing }
     let version = if Updates.starts_with(tag, text(c"v")) { Updates.suffix(tag, 1) } else { tag }
-    let numeric: u64 = 64
-    if Updates.compare(version, app_version(), numeric) == 1 { .Newer(version) } else { .Current }
+    if is_newer(version) { .Newer(version) } else { .Current }
 }
 
-priv fn finish_check(settings: SettingsWindow, task: Ref) -> Update needs { UI, Form, Menu, Mac, Capture, Updates, Install, Picker, Keys, objc.BlockSys } {
+priv fn finish_daily_check(item: Ref, task: Ref) -> Update needs { UI, Form, Menu, Prefs, Access, Capture, Updates } {
+    if Updates.state(task) != 3 { return .DailyCheck(task) }
+    defer Capture.release(task)
+    record_release(item, read_release(task))
+    .Idle
+}
+
+priv fn finish_check(settings: SettingsWindow, item: Ref, task: Ref) -> Update needs { UI, Form, Menu, Prefs, Access, Mac, Capture, Updates, Install, Picker, Keys, objc.BlockSys } {
     if Updates.state(task) != 3 { return .Checking(task) }
     defer Capture.release(task)
-    match read_release(task) {
+    let release = read_release(task)
+    record_release(item, release)
+    match release {
         .Current => UI.text(settings.general_note, text(c"BloodTab is up to date."))
         .Missing => UI.text(settings.general_note, text(c"There are no releases yet."))
         .Failed => UI.text(settings.general_note, text(c"Cannot check for updates. Try again later."))
@@ -95,9 +154,10 @@ priv fn finish_install(settings: SettingsWindow, result: Ref) -> Update needs { 
     .Idle
 }
 
-priv fn continue_update(settings: SettingsWindow, update: Update) -> Update needs { UI, Form, Menu, Mac, Capture, Updates, Install, Picker, Keys, objc.BlockSys } {
+priv fn continue_update(settings: SettingsWindow, item: Ref, update: Update) -> Update needs { UI, Form, Menu, Prefs, Access, Mac, Capture, Updates, Install, Picker, Keys, objc.BlockSys } {
     match update {
-        .Checking(task) => finish_check(settings, task)
+        .DailyCheck(task) => finish_daily_check(item, task)
+        .Checking(task) => finish_check(settings, item, task)
         .Installing(result) => finish_install(settings, result)
         .Idle => .Idle
         .Restarting => .Restarting

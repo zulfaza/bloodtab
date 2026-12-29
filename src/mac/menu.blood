@@ -90,7 +90,10 @@ priv fn input_action(app: Ref, code: i64) -> Ref needs { Menu } {
     call
 }
 
-priv fn status_menu(app: Ref) -> Ref needs { Menu, UI } {
+@derive(Copy)
+priv struct StatusMenu { status: Ref, update: Ref }
+
+priv fn status_menu(app: Ref) -> StatusMenu needs { Menu, UI } {
     let item = Menu.item(Menu.bar(Menu.bar_class()), -1.0)
     let button = Menu.button(item)
     match Menu.image(Menu.image_class(), text(c"MenuBarIconTemplate")) {
@@ -100,6 +103,8 @@ priv fn status_menu(app: Ref) -> Ref needs { Menu, UI } {
     Menu.tooltip(button, text(c"BloodTab"))
     let menu = UI.create(Menu.menu_class())
     let status = Menu.add(menu, text(c"BloodTab — Permission required"), .None, text(c""))
+    let update = Menu.add(menu, text(c""), .Some(Menu.selector(c"invoke")), text(c""))
+    Menu.target(update, input_action(app, 6))
     Menu.append(menu, Menu.separator(Menu.item_class()))
     let settings = Menu.add(menu, text(c"Settings…"), .Some(Menu.selector(c"invoke")), text(c","))
     Menu.target(settings, input_action(app, 0))
@@ -107,7 +112,7 @@ priv fn status_menu(app: Ref) -> Ref needs { Menu, UI } {
     let quit = Menu.add(menu, text(c"Quit BloodTab"), .Some(Menu.selector(c"terminate:")), text(c"q"))
     Menu.target(quit, app)
     Menu.attach(item, menu)
-    status
+    StatusMenu { status, update }
 }
 
 priv fn request_access(app: Ref) needs { Menu, Mac, UI } {

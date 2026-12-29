@@ -176,6 +176,7 @@ priv struct Pane { name: std.ffi.CStr, symbol: std.ffi.CStr, tint: Ref }
 
 priv struct SettingsWindow {
     window: Ref
+    panes: Ref
     login: Ref
     general_note: Ref
     recorder: KeyButton
@@ -529,7 +530,7 @@ priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Acces
     }
     Form.bind(tabs, text(c"selectedIndex"), list, text(c"selectionIndex"), .None)
     Form.center(window)
-    let settings = SettingsWindow { window, login, general_note, recorder, app_recorder, back_recorder, note, hidden_apps, permissions }
+    let settings = SettingsWindow { window, panes: list, login, general_note, recorder, app_recorder, back_recorder, note, hidden_apps, permissions }
     show_shortcuts(settings)
     show_apps(settings.hidden_apps)
     show_permissions(settings.permissions)
