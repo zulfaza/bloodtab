@@ -70,8 +70,11 @@ h1 { font-size: clamp(1.05rem, 2.2vw, 1.5rem); font-weight: 400; line-height: 1.
 .under { margin: 14px 0 0; }
 .caption button { padding: 0; color: var(--red); }
 .caption button:hover { text-decoration: underline; text-underline-offset: .3em; }
+summary { width: fit-content; cursor: pointer; }
+summary:hover { color: var(--bone); }
+#tour { margin-left: 1.2em; }
 .caption strong { color: var(--bone); }
-#status { color: var(--bone); min-height: 1.65em; }
+#status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* A text rail beside each figure */
 .band { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 28px 60px; padding: 44px 0; }
@@ -111,7 +114,6 @@ h3 { font-size: 1em; font-weight: 700; }
 li p { max-width: 66ch; color: var(--ash); }
 .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .card { display: flex; flex-direction: column; background: var(--box); padding: 20px 22px 22px; }
-.card small { color: var(--ash); font-size: 1em; }
 .big { margin: 14px 0 10px; font: 400 4.6rem/1 Anton, Impact, sans-serif; }
 .bars { display: grid; gap: 12px; margin-top: auto; padding-top: 24px; }
 .bars div { display: grid; grid-template-columns: 1fr auto; color: var(--ash); }
@@ -129,7 +131,6 @@ li p { max-width: 66ch; color: var(--ash); }
 .credits a:hover { text-decoration: none; }
 .credits b { display: block; color: var(--bone); }
 .credits a:hover b { color: var(--red); }
-.credits p { flex-basis: 100%; }
 footer { color: var(--ash); font-size: .8rem; padding-block: 88px 28px; }
 footer p a { color: inherit; text-decoration: underline; text-underline-offset: .3em; }
 footer p a:hover { color: var(--bone); }
@@ -234,15 +235,15 @@ footer p a:hover { color: var(--bone); }
     <nav class="corner" aria-label="Main"><a href="#measured">benchmark</a><a href="#install">install</a><a href="https://github.com/zulfaza/bloodtab">github</a></nav>
     <div class="lockup"><svg viewBox="-94 -78 188 168" aria-hidden="true"><path d="M-5-75Q0-82 5-75C23-49 63-6 63 25A63 63 0 0 1-63 25C-63-6-23-49-5-75Z" transform="translate(-34 6) scale(.92)" fill="#5c5955"/><path d="M-5-75Q0-82 5-75C23-49 63-6 63 25A63 63 0 0 1-63 25C-63-6-23-49-5-75Z" transform="translate(-3 3) scale(.96)" fill="#e2ded6" stroke="#0a0a0a" stroke-width="7"/><path d="M-5-75Q0-82 5-75C23-49 63-6 63 25A63 63 0 0 1-63 25C-63-6-23-49-5-75Z" transform="translate(30 0)" fill="currentColor" stroke="#0a0a0a" stroke-width="7"/></svg><span>BLOODTAB</span></div>
     <h1>a window switcher for macOS.<br>hold <button class="stamp" id="key-command" aria-pressed="false">command</button>, tap <button class="stamp" id="key-tab">tab</button>, let go.</h1>
-    <p class="lead">the macOS switcher shows apps. BloodTab shows windows, with minimized and hidden ones, and brings the one you pick to the front.</p>
-    <p class="note"><b>not notarized.</b> macOS can block the first launch, and BloodTab needs two permissions. <a href="#install">how to install it</a></p>
+    <p class="lead">the macOS switcher shows apps. BloodTab shows windows, with minimized and hidden ones.</p>
+    <p class="note"><b>not notarized.</b> it needs two permissions. <a href="#install">how to install it</a></p>
     <div class="get">
       <a class="box main" href="https://github.com/zulfaza/bloodtab/releases/latest">Download for Mac <span>free, Apple silicon, macOS 15+</span></a>
       <a class="out" href="https://github.com/zulfaza/bloodtab">source on GitHub</a>
     </div>
 
-    <p id="status" role="status">hold A and tap S, or click TAB above.</p>
-    <p class="caption">here, <strong>A</strong> is Command and <strong>S</strong> is Tab, because your own window switcher gets the real keys first.</p>
+    <p id="status" role="status">hold A and tap S, or click Tab above.</p>
+    <p class="caption">here, <strong>A</strong> is Command and <strong>S</strong> is Tab.</p>
     <div class="screen">
       <div class="desktop" id="desktop">
         <img class="wallpaper" src="/drops.png" alt="" width="1440" height="700">
@@ -257,11 +258,11 @@ footer p a:hover { color: var(--bone); }
         <div id="switcher" role="group" aria-label="Window switcher demo"></div>
       </div>
     </div>
-    <p class="caption under">the windows are yours: drag them, resize them, use their buttons, or open an app from the Dock. <button id="reset" type="button">reset windows</button> <button id="tour" type="button">play the tour</button></p>
+    <p class="caption under">the windows and the Dock work too. <button id="reset" type="button">reset windows</button> <button id="tour" type="button">play the tour</button></p>
   </header>
 
   <section class="band">
-    <div class="rail"><h2>Keep holding</h2><p>when the grid is open, keep holding Command and use these keys. on this page, hold A or click them.</p></div>
+    <div class="rail"><h2>Keep holding</h2><p>use these keys while the grid is open. on this page, hold A or click a key.</p></div>
     <div class="keys" role="group" aria-label="Keys that work while the grid is open">
       <button data-code="KeyW"><kbd>W</kbd>close the window</button>
       <button data-code="KeyM"><kbd>M</kbd>minimize the window</button>
@@ -275,15 +276,14 @@ footer p a:hover { color: var(--bone); }
   </section>
 
   <section class="band">
-    <div class="rail"><h2>One app only</h2><p>hold <strong>Command</strong> and tap <button class="stamp" id="key-same" type="button" aria-label="backtick">`</button> to see only the windows of the app in front. it needs two or more windows.</p><p>BloodTab replaces the macOS app switcher while it runs. you can record other keys in Settings.</p></div>
+    <div class="rail"><h2>One app only</h2><p>hold <strong>Command</strong> and tap <button class="stamp" id="key-same" type="button" aria-label="backtick">`</button> to see only the windows of the app in front.</p></div>
     <div>
-      <p class="caption">Harbor has two windows open.</p>
       <div class="frame drops" style="--w:880"><div id="same-app" class="still" role="group" aria-label="Grid with the two windows of Harbor"></div></div>
     </div>
   </section>
 
   <section class="band">
-    <div class="rail"><h2>Appearance</h2><p>a sample of the settings in the app. you can also change the preview size, columns, spacing and labels, and hide apps or window titles from the grid.</p></div>
+    <div class="rail"><h2>Appearance</h2><p>Settings also has preview size, columns, labels and filters.</p></div>
     <form id="look" aria-label="Appearance settings demo">
       <div class="tabs" role="radiogroup" aria-label="Background style and theme">
         <label><input type="radio" name="background" value="solid"><span>Solid</span></label>
@@ -303,24 +303,24 @@ footer p a:hover { color: var(--bone); }
   </section>
 
   <section class="band" id="measured">
-    <div class="rail"><h2>Measured</h2><p>BloodTab, AltTab and DockDoor on one Mac, with the same script. shorter bars are better.</p><p><a class="out" href="https://github.com/zulfaza/bloodtab#measure">method and script</a></p></div>
+    <div class="rail"><h2>Measured</h2><p>one Mac, same script. shorter bars are better.</p><p><a class="out" href="https://github.com/zulfaza/bloodtab#measure">method and script</a></p></div>
     <div>
       <div class="cards">
         <article class="card lead">
           <h3>time to open</h3>
-          <p class="big" data-gain="times" data-rival="DockDoor">1.7&times;</p>
-          <p>faster than DockDoor<br><small>1.1&times; faster than AltTab</small></p>
+          <p class="big" data-gain="times" data-rival="AltTab">1.1&times;</p>
+          <p>faster than AltTab</p>
           <dl class="bars" style="--of:190">
             <div class="best" style="--v:113"><dt>BloodTab</dt><dd>113 ms</dd></div>
             <div style="--v:126"><dt>AltTab</dt><dd>126 ms</dd></div>
             <div style="--v:190"><dt>DockDoor</dt><dd>190 ms</dd></div>
           </dl>
-          <p class="caption">BloodTab waits 100 ms, so a quick tap does not show the grid. AltTab also waits 100 ms by default; without that wait, AltTab opened in 25 ms. <button id="replay" type="button" hidden>replay 10&times; slower</button></p>
+          <p class="caption">BloodTab and AltTab times include a 100 ms wait. with its wait set to 0, AltTab opened in 25 ms. <button id="replay" type="button" hidden>replay in slow motion</button></p>
         </article>
         <article class="card">
           <h3>app size</h3>
           <p class="big" data-gain="times" data-rival="AltTab">15&times;</p>
-          <p>smaller than AltTab<br><small>50&times; smaller than DockDoor</small></p>
+          <p>smaller than AltTab</p>
           <dl class="bars" style="--of:40">
             <div class="best" style="--v:0.8"><dt>BloodTab</dt><dd>0.8 MiB</dd></div>
             <div style="--v:12"><dt>AltTab</dt><dd>12 MiB</dd></div>
@@ -330,7 +330,7 @@ footer p a:hover { color: var(--bone); }
         <article class="card">
           <h3>peak memory</h3>
           <p class="big" data-gain="less" data-rival="AltTab">33%</p>
-          <p>less memory than AltTab<br><small>36% less than DockDoor</small></p>
+          <p>less memory than AltTab</p>
           <dl class="bars" style="--of:75">
             <div class="best" style="--v:48"><dt>BloodTab</dt><dd>48 MiB</dd></div>
             <div style="--v:72"><dt>AltTab</dt><dd>72 MiB</dd></div>
@@ -340,7 +340,7 @@ footer p a:hover { color: var(--bone); }
         <article class="card">
           <h3>CPU time per use</h3>
           <p class="big" data-gain="less" data-rival="AltTab">38%</p>
-          <p>less CPU time than AltTab<br><small>78% less than DockDoor</small></p>
+          <p>less CPU time than AltTab</p>
           <dl class="bars" style="--of:90">
             <div class="best" style="--v:20"><dt>BloodTab</dt><dd>20 ms</dd></div>
             <div style="--v:32"><dt>AltTab</dt><dd>32 ms</dd></div>
@@ -350,7 +350,7 @@ footer p a:hover { color: var(--bone); }
         <article class="card">
           <h3>idle CPU</h3>
           <p class="big">0.0%</p>
-          <p>while it runs in the background<br><small>0.1% for AltTab, 0.4% for DockDoor</small></p>
+          <p>while it runs in the background</p>
           <dl class="bars" style="--of:0.4">
             <div class="best" style="--v:0"><dt>BloodTab</dt><dd>0.0%</dd></div>
             <div style="--v:0.1"><dt>AltTab</dt><dd>0.1%</dd></div>
@@ -358,23 +358,23 @@ footer p a:hover { color: var(--bone); }
           </dl>
         </article>
       </div>
-      <p class="caption under">one Mac with Apple M4 and macOS 27.3.1, 29 December 2026. time to open and CPU time are medians of 10 tries per run. memory and CPU are for the main process only. AltTab 11.12.0 and DockDoor 1.42.8b2 ran in the same test. BloodTab ran in a separate test later that day, with a build from just before 0.5.0, without the daily update check. for CPU time, BloodTab and AltTab did not run at the same time. in an earlier test with all three apps open, both used 33 ms.</p>
+      <details class="caption under"><summary>test conditions</summary><p>one Mac with Apple M4 and macOS 27.3.1, 29 December 2026. AltTab 11.12.0 and DockDoor 1.42.8b2 ran in the same test. BloodTab ran in a separate test later that day, with a build from just before 0.5.0. memory and CPU are for the main process only. in an earlier test with all three apps open, BloodTab and AltTab both used 33 ms of CPU time.</p></details>
     </div>
   </section>
 
   <section class="band" id="install">
-    <div class="rail"><h2>Install</h2><p>BloodTab needs one permission to switch windows, and one to show previews. macOS can ask for them again after an update.</p><p><a class="out" href="https://github.com/zulfaza/bloodtab/releases/latest">latest release</a></p></div>
+    <div class="rail"><h2>Install</h2><p><a class="out" href="https://github.com/zulfaza/bloodtab/releases/latest">latest release</a></p></div>
     <ol>
-      <li><h3>move it to Applications</h3><p>download the zip file from the latest release, open it, and drag BloodTab to Applications.</p></li>
-      <li><h3>allow the first launch</h3><p>open BloodTab. Apple has not notarized it, so macOS can block it. if it does, open System Settings, then Privacy &amp; Security, and click Open Anyway.</p></li>
-      <li><h3>let it switch windows</h3><p>click Open Settings when BloodTab asks for permission, and turn on BloodTab in the pane that opens. if it is not in the list, click + and select it in Applications. the shortcuts start to work immediately.</p></li>
-      <li><h3>turn on previews</h3><p>in Privacy &amp; Security, open Screen &amp; System Audio Recording and enable BloodTab. without this, the grid shows app icons.</p></li>
+      <li><h3>move it to Applications</h3><p>open the zip file from the latest release, and move BloodTab to Applications.</p></li>
+      <li><h3>allow the first launch</h3><p>if macOS blocks BloodTab, open System Settings, then Privacy &amp; Security, and click Open Anyway.</p></li>
+      <li><h3>let it switch windows</h3><p>when BloodTab asks for permission, click Open Settings, and turn on BloodTab.</p></li>
+      <li><h3>turn on previews</h3><p>in BloodTab Settings, open Permissions, click Allow next to Show previews and titles, and turn on BloodTab. without this, the grid shows app icons.</p></li>
     </ol>
   </section>
 
   <section class="band">
     <div class="rail"><h2>Private</h2></div>
-    <p class="wide">BloodTab keeps up to 16 previews, in memory only. it has no telemetry. it connects to GitHub only to check for updates, once a day or when you click, again each hour while a check fails, and to download an update that you start.</p>
+    <p class="wide">previews stay in memory. there is no telemetry. BloodTab connects to GitHub only for updates.</p>
   </section>
 
   <section class="band">
@@ -382,13 +382,12 @@ footer p a:hover { color: var(--bone); }
     <div class="credits">
       <a href="https://github.com/lwouis/alt-tab-macos"><img src="/credits/alttab.png" alt="" width="56" height="56" loading="lazy"><span><b>AltTab</b>by lwouis</span></a>
       <a href="https://github.com/ejbills/DockDoor"><img src="/credits/dockdoor.png" alt="" width="56" height="56" loading="lazy"><span><b>DockDoor</b>by ejbills</span></a>
-      <p>both also show window previews on macOS. thank you for the ideas.</p>
     </div>
   </section>
 </main>
 <footer>
   <div class="ends">
-    <a class="box star" href="https://github.com/zulfaza/bloodtab"><svg viewBox="0 0 11 11" shape-rendering="crispEdges" aria-hidden="true"><path d="M5 0h1v1h-1zM5 1h1v1h-1zM4 2h3v1h-3zM4 3h3v1h-3zM0 4h11v1h-11zM1 5h9v1h-9zM2 6h7v1h-7zM2 7h7v1h-7zM1 8h4v1h-4zM6 8h4v1h-4zM1 9h3v1h-3zM7 9h3v1h-3zM1 10h1v1h-1zM9 10h1v1h-1z"/></svg><div>Star BloodTab on GitHub <span>it helps others find it</span></div></a>
+    <a class="box star" href="https://github.com/zulfaza/bloodtab"><svg viewBox="0 0 11 11" shape-rendering="crispEdges" aria-hidden="true"><path d="M5 0h1v1h-1zM5 1h1v1h-1zM4 2h3v1h-3zM4 3h3v1h-3zM0 4h11v1h-11zM1 5h9v1h-9zM2 6h7v1h-7zM2 7h7v1h-7zM1 8h4v1h-4zM6 8h4v1h-4zM1 9h3v1h-3zM7 9h3v1h-3zM1 10h1v1h-1zM9 10h1v1h-1z"/></svg><div>Star BloodTab on GitHub</div></a>
     <p class="links"><a class="mark" href="https://github.com/zulfaza/bloodtab" aria-label="BloodTab source on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg></a><a href="https://github.com/zulfaza/bloodtab/releases">all releases</a><span>4K wallpaper: <a href="https://github.com/zulfaza/bloodtab/blob/main/assets/wallpapers/bloodtab-dark.png" aria-label="dark 4K wallpaper">dark</a>, <a href="https://github.com/zulfaza/bloodtab/blob/main/assets/wallpapers/bloodtab-light.png" aria-label="light 4K wallpaper">light</a></span></p>
   </div>
   <p>the apps and windows on this page are invented. written in <a href="https://blood-lang.org/">Blood</a>.</p>
@@ -546,7 +545,7 @@ function draw(message) {
 
   if (grid.kind === "closed") {
     switcher.replaceChildren();
-    status.textContent = message ?? (held === "none" ? "hold A and tap S, or click TAB above." : (held === "KeyA" ? "now tap S." : "now click TAB."));
+    status.textContent = message ?? (held === "none" ? "hold A and tap S, or click Tab above." : (held === "KeyA" ? "now tap S." : "now click Tab."));
     return;
   }
   const list = items();
@@ -555,7 +554,7 @@ function draw(message) {
   const focused = switcher.contains(document.activeElement);
   switcher.innerHTML = `<div class="panel" style="--cols:${Math.min(columns, list.length)}">${list.slice(page, page + columns * 2).map((item, i) => tile(item, page + i === grid.selected, "button", page + i)).join("")}</div>`;
   if (focused) switcher.querySelector(".on").focus();
-  const release = held === "KeyA" ? "let go of A" : "click COMMAND or a tile";
+  const release = held === "KeyA" ? "let go of A" : "click Command or a tile";
   status.textContent = `${release} to switch to ${itemName(list[grid.selected])}.`;
 }
 
@@ -621,7 +620,7 @@ function change(code) {
   apply(code, before[grid.selected]);
   const next = items();
   if (next.length === 0 || (hadVisible && state.order.length === 0)) {
-    close("no visible window remains, so the grid closed. open an app from the Dock.");
+    close("no visible windows are left. open an app from the Dock.");
     return;
   }
   grid = { kind: "open", selected: selectionAfter(before, next) };
