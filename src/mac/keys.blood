@@ -24,7 +24,7 @@ priv extern service Keys {
 priv enum Recorder { Shortcut(Scope), Back }
 
 @derive(Copy)
-priv enum Input { Forward, Backward, AppForward, AppBackward, Up, Down, Select, Letter(u32), Click, Cancel, Settings, Record(Recorder), ResetShortcuts, ResetStyle, ChangeLogin, CheckUpdates, TapClosed, Other }
+priv enum Input { Forward, Backward, AppForward, AppBackward, Up, Down, Select, Letter(u32), Click, Cancel, Settings, Record(Recorder), ResetShortcuts, ResetStyle, ChangeLogin, CheckUpdates, PickApps, RemoveApp, AppsPicked, TapClosed, Other }
 
 @derive(Copy)
 priv enum Wait { Forever, Seconds(f64) }
@@ -58,6 +58,9 @@ priv fn receive(wait: Wait) -> Input needs { Keys, UI } {
             14 => .AppForward
             15 => .AppBackward
             16 => .Record(.Shortcut(.App))
+            17 => .PickApps
+            18 => .RemoveApp
+            19 => .AppsPicked
             code => if code >= 256 { .Letter((code - 256).to_u32()) } else { .Other }
         }
     }
@@ -211,7 +214,7 @@ priv fn start_tap(status: Ref, keymap: u64) -> Tap needs { Menu, Mac, UI, Prefs,
     .Open
 }
 
-priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Matching, Login, Updates, Access, Apps, Keys, Tapping, Typing, Watching, Caps, Capture, objc.BlockSys, std.sys.Stdio } {
+priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Matching, Login, Updates, Access, Apps, Keys, Tapping, Typing, Watching, Caps, Picker, Capture, objc.BlockSys, std.sys.Stdio } {
     let app = UI.shared(UI.application())
     let _ = UI.policy(app, 1)
     UI.launch(app)
@@ -255,6 +258,9 @@ priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Matching, Login, Updates
             .CheckUpdates => {
                 if update is .None { update = .Some(start_update_check(settings)) }
             }
+            .PickApps => pick_apps(settings)
+            .RemoveApp => remove_app(settings)
+            .AppsPicked => show_apps(settings.hidden_apps)
             .TapClosed => {
                 tap = .Closed
                 Menu.title(status, text(c"BloodTab — Permission required"))

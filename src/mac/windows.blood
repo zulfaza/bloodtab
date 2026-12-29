@@ -65,7 +65,7 @@ priv fn has_window(list: Vec<Choice>, id: u32) -> bool {
     false
 }
 
-priv fn list_choices(windows: Vec<Window>, scan: Scan) -> Vec<Choice> needs { Menu, Mac, UI, Matching } {
+priv fn list_choices(windows: Vec<Window>, scan: Scan) -> Vec<Choice> needs { Menu, Mac, UI, Matching, Apps, Updates } {
     let list = Vec<Choice>.new()
     let owners = Vec<i32>.new()
     for window in windows {
@@ -93,7 +93,7 @@ priv fn list_choices(windows: Vec<Window>, scan: Scan) -> Vec<Choice> needs { Me
     list
 }
 
-priv fn hides_current(windows: Vec<Window>, scan: Scan) -> bool needs { UI, Matching } {
+priv fn hides_current(windows: Vec<Window>, scan: Scan) -> bool needs { UI, Matching, Apps, Updates } {
     for window in windows {
         if scan.source is .App(pid) && pid != window.pid { continue }
         return hides_window(scan.filters, window)

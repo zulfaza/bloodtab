@@ -182,6 +182,7 @@ priv struct SettingsWindow {
     app_recorder: KeyButton
     back_recorder: KeyButton
     note: Ref
+    hidden_apps: AppList
 }
 
 @derive(Copy)
@@ -457,8 +458,8 @@ priv fn sidebar(list: Ref) -> Ref needs { UI, Form } {
     let table = UI.create(Form.table_class())
     Form.table_style(table, 3)
     Form.table_header(table, .None)
-    Form.row_height(table, 20.0)
-    Form.cell_spacing(table, Size { width: 8.0, height: 12.0 })
+    Form.row_height(table, 18.0)
+    Form.cell_spacing(table, Size { width: 8.0, height: 14.0 })
     Form.allow_empty(table, false)
     Form.focus_ring(table, 1)
     UI.background(table, UI.clear(UI.color()))
@@ -481,7 +482,7 @@ priv fn sidebar(list: Ref) -> Ref needs { UI, Form } {
     scroll
 }
 
-priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Access, Matching, Menu, Capture, Typing, Updates, Mac, Tapping, Watching, Caps } {
+priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Access, Matching, Menu, Capture, Typing, Updates, Mac, Tapping, Watching, Caps, Picker } {
     let window = UI.create(Form.window_class())
     UI.style(window, 32771)
     Form.release_on_close(window, false)
@@ -516,7 +517,8 @@ priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Acces
     UI.add(root, tabs)
     let (general, login, general_note) = general_pane(app)
     let (shortcuts, recorder, app_recorder, back_recorder, note) = shortcut_pane(app)
-    let views = [general, shortcuts, filter_pane(), appearance_pane(app, window)]
+    let (filters, hidden_apps) = filter_pane(app)
+    let views = [general, shortcuts, filters, appearance_pane(app, window)]
     for view in views {
         let tab = UI.create(Form.tab_class())
         Form.tab_view(tab, view)
@@ -524,8 +526,9 @@ priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Acces
     }
     Form.bind(tabs, text(c"selectedIndex"), list, text(c"selectionIndex"), .None)
     Form.center(window)
-    let settings = SettingsWindow { window, login, general_note, recorder, app_recorder, back_recorder, note }
+    let settings = SettingsWindow { window, login, general_note, recorder, app_recorder, back_recorder, note, hidden_apps }
     show_shortcuts(settings)
+    show_apps(settings.hidden_apps)
     settings
 }
 

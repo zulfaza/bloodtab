@@ -52,10 +52,10 @@ To change the key that goes back, click **Go back** and press a key, with or wit
 
 Two shortcuts cannot use the same keys. If your saved keys already use Option-`, **Switch in active app** shows **Not set** until you record a different shortcut. This shortcut does nothing if the active app has fewer than two windows on the current desktop, with minimized windows included.
 
-Use **Filters** to hide items from the grid. Press Return after each entry. BloodTab ignores the case of letters.
+Use **Filters** to hide items from the grid.
 
-- **Hide apps** needs the full name of the app. The active app shortcut still shows the windows of a hidden app.
-- **Hide windows with this text in the title** needs only a part of the title. It applies to both shortcuts. It needs the Screen & System Audio Recording permission, because macOS hides the titles without it.
+- **Hide apps** lists the hidden apps. Click **+** to select one or more apps. To show an app again, select it and click **−**. The active app shortcut still shows the windows of a hidden app.
+- **Hide windows with this text in the title** needs only a part of the title. Press Return after each text. BloodTab ignores the case of letters. It applies to both shortcuts. It needs the Screen & System Audio Recording permission, because macOS hides the titles without it.
 
 **Check for Updates** compares the app version with the latest [GitHub release](https://github.com/zulfaza/bloodtab/releases). If there is a newer version, it opens the release page. BloodTab does not check automatically.
 

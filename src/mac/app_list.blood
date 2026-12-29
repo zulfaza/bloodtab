@@ -1,0 +1,198 @@
+namespace bloodtab
+
+priv extern service Picker {
+    @objc_class("NSOpenPanel")
+    fn panel_class() -> Ref
+    @objc("openPanel")
+    fn panel(cls: Ref) -> Ref
+    @objc("setAllowsMultipleSelection:")
+    fn allow_many(panel: Ref, allow: bool)
+    @objc("setDirectoryURL:")
+    fn folder(panel: Ref, url: Ref)
+    @objc_class("NSURL")
+    fn url_class() -> Ref
+    @objc("fileURLWithPath:")
+    fn file(cls: Ref, path: Ref) -> Ref
+    @objc_class("UTType")
+    fn type_class() -> Ref
+    @objc("typeWithIdentifier:")
+    fn file_type(cls: Ref, name: Ref) -> Ref
+    @objc("setAllowedContentTypes:")
+    fn allow_types(panel: Ref, types: Ref)
+    @objc("setPrompt:")
+    fn prompt(panel: Ref, title: Ref)
+    @objc_block("once")
+    fn finished(f: (i64) -> ()) -> objc.OnceBlock<fn(i64) -> ()>
+    @objc("beginSheetModalForWindow:completionHandler:")
+    fn begin(panel: Ref, window: Ref, block: objc.OnceBlock<fn(i64) -> ()>)
+    @objc("URLs")
+    fn urls(panel: Ref) -> Ref
+    @objc_class("NSBundle")
+    fn bundle_class() -> Ref
+    @objc("bundleWithURL:")
+    fn bundle(cls: Ref, url: Ref) -> Option<Ref>
+    @objc("URLForApplicationWithBundleIdentifier:")
+    fn locate(workspace: Ref, identifier: Ref) -> Option<Ref>
+    @objc("path")
+    fn path(url: Ref) -> Ref
+    @objc("iconForFile:")
+    fn icon(workspace: Ref, path: Ref) -> Ref
+    @objc_class("NSFileManager")
+    fn files_class() -> Ref
+    @objc("defaultManager")
+    fn files(cls: Ref) -> Ref
+    @objc("displayNameAtPath:")
+    fn display_name(files: Ref, path: Ref) -> Ref
+    @objc("pathExtension")
+    fn extension(name: Ref) -> Ref
+    @objc("stringByDeletingPathExtension")
+    fn without_extension(name: Ref) -> Ref
+    @objc("selectionIndex")
+    fn selected(list: Ref) -> u64
+    @objc("setAutohidesScrollers:")
+    fn hide_scroller(scroll: Ref, enabled: bool)
+    @objc("setEnabled:")
+    fn enable(control: Ref, enabled: bool)
+    @objc("setImageScaling:")
+    fn cell_scaling(cell: Ref, mode: u64)
+}
+
+@derive(Copy)
+priv struct AppList { list: Ref, empty: Ref, remove: Ref }
+
+priv fn app_name(path: Ref) -> Ref needs { UI, Updates, Picker } {
+    let name = Picker.display_name(Picker.files(Picker.files_class()), path)
+    if Updates.equals(Picker.extension(name), text(c"app")) { Picker.without_extension(name) } else { name }
+}
+
+priv fn app_entry(identifier: Ref) -> Ref needs { UI, Prefs, Menu, Updates, Picker } {
+    let entry = UI.create(Prefs.dictionary())
+    let workspace = Menu.workspace(Menu.workspace_class())
+    match Picker.locate(workspace, identifier) {
+        .Some(url) => {
+            let path = Picker.path(url)
+            Prefs.put(entry, app_name(path), text(c"name"))
+            Prefs.put(entry, Picker.icon(workspace, path), text(c"icon"))
+        }
+        .None => Prefs.put(entry, identifier, text(c"name"))
+    }
+    entry
+}
+
+priv fn show_apps(target: AppList) needs { UI, Form, Prefs, Matching, Mac, Menu, Updates, Picker } {
+    let entries = UI.create(Form.array_class())
+    defer Mac.release(entries)
+    let identifiers = load_entries(.HiddenApps)
+    for identifier in identifiers {
+        let entry = app_entry(identifier)
+        Form.push(entries, entry)
+        Mac.release(entry)
+    }
+    Form.fill_list(target.list, entries)
+    UI.hide_view(target.empty, identifiers.len() > 0)
+    Picker.enable(target.remove, identifiers.len() > 0)
+}
+
+priv fn save_apps(identifiers: Vec<Ref>) needs { UI, Form, Prefs, Mac } {
+    let stored = UI.create(Form.array_class())
+    defer Mac.release(stored)
+    for identifier in identifiers { Form.push(stored, identifier) }
+    Prefs.put(Prefs.shared(Prefs.class()), stored, setting_key(.HiddenApps))
+}
+
+priv fn save_picked(urls: Ref) needs { UI, Form, Prefs, Matching, Mac, Apps, Updates, Picker } {
+    let identifiers = load_entries(.HiddenApps)
+    for i in 0..Mac.count(urls) {
+        let .Some(bundle) = Picker.bundle(Picker.bundle_class(), Mac.item(urls, i)) else { continue }
+        let .Some(identifier) = Apps.identifier(bundle) else { continue }
+        if !contains_text(identifiers, identifier) { identifiers.push(identifier) }
+    }
+    save_apps(identifiers)
+}
+
+priv fn pick_apps(settings: SettingsWindow) needs { UI, Form, Prefs, Matching, Mac, Menu, Keys, Apps, Updates, Picker, objc.BlockSys } {
+    let panel = Picker.panel(Picker.panel_class())
+    Picker.allow_many(panel, true)
+    Picker.folder(panel, Picker.file(Picker.url_class(), text(c"/Applications")))
+    let types = UI.create(Form.array_class())
+    defer Mac.release(types)
+    Form.push(types, Picker.file_type(Picker.type_class(), text(c"com.apple.application-bundle")))
+    Picker.allow_types(panel, types)
+    Picker.prompt(panel, text(c"Hide"))
+    let block = Picker.finished { response =>
+        if response == 1 {
+            save_picked(Picker.urls(panel))
+            Keys.post(UI.shared(UI.application()), input_event(19), false)
+        }
+    }
+    Picker.begin(panel, settings.window, block)
+    objc.once_block_release(move block)
+}
+
+priv fn remove_app(settings: SettingsWindow) needs { UI, Form, Prefs, Matching, Mac, Menu, Updates, Picker } {
+    let identifiers = load_entries(.HiddenApps)
+    let index = Picker.selected(settings.hidden_apps.list)
+    if index >= identifiers.len() { return }
+    let _ = identifiers.try_remove(index)
+    save_apps(identifiers)
+    show_apps(settings.hidden_apps)
+}
+
+priv fn small_button(sheet: Sheet, action: Ref, at: Point) -> Ref needs { UI, Form, Menu } {
+    let button = action_button(sheet, action, at.y)
+    UI.position(button, Rect { x: at.x, y: at.y, width: 34.0, height: 28.0 })
+    button
+}
+
+priv fn app_card(mut sheet: Sheet, app: Ref) -> AppList needs { UI, Form, Prefs, Menu, Picker } {
+    card(mut sheet, Card { title: c"Hide apps", rows: 6 })
+    let list = UI.create(Form.list_class())
+    Form.keep_selection(list, true)
+    let table = UI.create(Form.table_class())
+    Form.table_style(table, 1)
+    Form.table_header(table, .None)
+    Form.row_height(table, 18.0)
+    Form.cell_spacing(table, Size { width: 8.0, height: 16.0 })
+    Form.focus_ring(table, 1)
+    UI.background(table, UI.clear(UI.color()))
+    Form.describe(table, text(c"Hidden apps"))
+    Form.bind(table, text(c"content"), list, text(c"arrangedObjects"), .None)
+    let icons = UI.create(Form.column_class())
+    let icon = UI.create(Form.image_cell())
+    Picker.cell_scaling(icon, 3)
+    Form.cell(icons, icon)
+    Form.column_width(icons, 28.0)
+    Form.editable(icons, false)
+    Form.add_column(table, icons)
+    Form.bind(icons, text(c"value"), list, text(c"arrangedObjects.icon"), .None)
+    let names = UI.create(Form.column_class())
+    Form.editable(names, false)
+    Form.column_width(names, 370.0)
+    Form.add_column(table, names)
+    Form.bind(names, text(c"value"), list, text(c"arrangedObjects.name"), .None)
+    Form.bind(table, text(c"selectionIndexes"), list, text(c"selectionIndexes"), .None)
+    let scroll = UI.create(Form.scroll_class())
+    Form.draws_background(scroll, false)
+    Form.vertical_scroller(scroll, true)
+    Picker.hide_scroller(scroll, true)
+    UI.position(scroll, Rect { x: 24.0, y: sheet.y - 186.0, width: 452.0, height: 182.0 })
+    Form.document(scroll, table)
+    UI.add(sheet.root, scroll)
+    let empty = label(sheet.root, UI.regular(UI.font(), 13.0), Form.secondary(UI.color()))
+    UI.text(empty, text(c"Click + to select the apps to hide."))
+    Form.align(empty, 1)
+    UI.position(empty, Rect { x: 32.0, y: sheet.y - 104.0, width: 436.0, height: 18.0 })
+    let line = UI.create(Form.box_class())
+    Form.box_type(line, 2)
+    UI.position(line, Rect { x: 20.0, y: sheet.y - 190.5, width: 460.0, height: 1.0 })
+    UI.add(sheet.root, line)
+    let add = small_button(sheet, input_action(app, 17), Point { x: 28.0, y: sheet.y - 223.0 })
+    Menu.title(add, text(c"+"))
+    Form.describe(add, text(c"Add apps"))
+    let remove = small_button(sheet, input_action(app, 18), Point { x: 66.0, y: sheet.y - 223.0 })
+    Menu.title(remove, text(c"−"))
+    Form.describe(remove, text(c"Remove app"))
+    sheet.y -= 228.0
+    sheet.fresh = false
+    AppList { list, empty, remove }
+}
