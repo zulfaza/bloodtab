@@ -151,3 +151,14 @@ Run `swift scripts/benchmark.swift`. Do not use the keyboard or mouse for about 
 The script measures allocated app size in KiB and idle CPU use over five seconds. It measures the physical memory footprint and CPU time of each main process. It excludes helpers and WindowServer.
 
 After a warm-up, the script runs ten trials per app. Each trial holds the switcher shortcut for 700 ms and allows 400 ms for cancellation and recovery. CPU time covers the full trial. The script checks window bounds at intervals of at least 4 ms. The first result is the time from Tab to a new window in the macOS window list. The last change is a change in window bounds. Neither value measures when the previews finish drawing. Repeat the run if the script reports a miss.
+
+## Inspiration
+
+These projects inspired BloodTab:
+
+| | Project | Author |
+| --- | --- | --- |
+| <img src="web/public/credits/alttab.png" alt="AltTab icon" width="48"> | [AltTab](https://github.com/lwouis/alt-tab-macos) | lwouis |
+| <img src="web/public/credits/dockdoor.png" alt="DockDoor icon" width="48"> | [DockDoor](https://github.com/ejbills/DockDoor) | ejbills |
+
+The icons belong to their projects.
