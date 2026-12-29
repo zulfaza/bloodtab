@@ -114,19 +114,19 @@
   </section>
 
   <section class="band" id="measured">
-    <div class="rail"><h2>Measured</h2><p>against AltTab and DockDoor, on the same Mac with the same script. shorter bars are better.</p><p><a class="out" href="https://github.com/zulfaza/bloodtab#measure">how to repeat it</a></p></div>
+    <div class="rail"><h2>Measured</h2><p>BloodTab, AltTab and DockDoor on one Mac, with the same script. shorter bars are better.</p><p><a class="out" href="https://github.com/zulfaza/bloodtab#measure">method and script</a></p></div>
     <div>
       <div class="cards">
         <article class="card lead">
           <h3>time to open</h3>
-          <p class="big">2.3&times;</p>
-          <p>faster than AltTab<br><small>3.4&times; faster than DockDoor</small></p>
+          <p class="big">2.2&times;</p>
+          <p>faster than AltTab by default<br><small>3.4&times; faster than DockDoor</small></p>
           <dl class="bars" style="--of:190">
             <div class="best" style="--v:56"><dt>BloodTab</dt><dd>56 ms</dd></div>
             <div style="--v:126"><dt>AltTab</dt><dd>126 ms</dd></div>
             <div style="--v:190"><dt>DockDoor</dt><dd>190 ms</dd></div>
           </dl>
-          <p class="caption">AltTab waits 100 ms by default before it opens. without that wait, it opened in 25 ms. <button id="replay" type="button" hidden>replay 10&times; slower</button></p>
+          <p class="caption">BloodTab waits 40 ms before it shows the grid. AltTab waits 100 ms by default; without that wait, it opened in 25 ms. <button id="replay" type="button" hidden>replay 10&times; slower</button></p>
         </article>
         <article class="card">
           <h3>app size</h3>
@@ -140,8 +140,8 @@
         </article>
         <article class="card">
           <h3>peak memory</h3>
-          <p class="big">1.4&times;</p>
-          <p>less than AltTab<br><small>1.5&times; less than DockDoor</small></p>
+          <p class="big">31%</p>
+          <p>less memory than AltTab<br><small>33% less than DockDoor</small></p>
           <dl class="bars" style="--of:75">
             <div class="best" style="--v:50"><dt>BloodTab</dt><dd>50 MiB</dd></div>
             <div style="--v:72"><dt>AltTab</dt><dd>72 MiB</dd></div>
@@ -149,9 +149,9 @@
           </dl>
         </article>
         <article class="card lost">
-          <h3>CPU time per use <span>AltTab wins this one</span></h3>
-          <p class="big">1.7&times;</p>
-          <p>less than DockDoor<br><small>AltTab uses 1.9&times; less than BloodTab</small></p>
+          <h3>CPU time per use <span>AltTab wins</span></h3>
+          <p class="big">1.9&times;</p>
+          <p>as much CPU time as AltTab<br><small>42% less than DockDoor</small></p>
           <dl class="bars" style="--of:103">
             <div style="--v:60"><dt>BloodTab</dt><dd>60 ms</dd></div>
             <div class="best" style="--v:32"><dt>AltTab</dt><dd>32 ms</dd></div>
@@ -161,7 +161,7 @@
         <article class="card">
           <h3>idle CPU</h3>
           <p class="big">0.0%</p>
-          <p>with the app open and no keys pressed<br><small>0.1% for AltTab, 0.4% for DockDoor</small></p>
+          <p>while it runs in the background<br><small>0.1% for AltTab, 0.4% for DockDoor</small></p>
           <dl class="bars" style="--of:0.4">
             <div class="best" style="--v:0"><dt>BloodTab</dt><dd>0.0%</dd></div>
             <div style="--v:0.1"><dt>AltTab</dt><dd>0.1%</dd></div>
@@ -169,7 +169,7 @@
           </dl>
         </article>
       </div>
-      <p class="caption under">medians of 10 tries per run, on one Mac with Apple M4 and macOS 27.3.1, 29 December 2026. BloodTab 0.2.1, measured after AltTab 11.12.0 and DockDoor 1.42.8b2.</p>
+      <p class="caption under">one Mac with Apple M4 and macOS 27.3.1, 29 December 2026. time to open and CPU time are medians of 10 tries per run. memory and CPU are for the main process only. AltTab 11.12.0 and DockDoor 1.42.8b2 ran in the same test. BloodTab 0.2.1 ran in a separate test later that day.</p>
     </div>
   </section>
 
