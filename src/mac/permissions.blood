@@ -1,0 +1,62 @@
+namespace bloodtab
+
+priv extern service Permits {
+    fn request_capture() -> bool = "CGRequestScreenCaptureAccess"
+}
+
+@derive(Copy)
+priv enum Permission { Accessibility, ScreenRecording }
+
+@derive(Copy)
+priv struct PermissionStatus { allowed: Ref, button: Ref }
+
+@derive(Copy)
+priv struct PermissionRows { accessibility: PermissionStatus, recording: PermissionStatus, note: Ref }
+
+priv fn open_privacy_settings(permission: Permission) needs { Menu, Mac, UI } {
+    let pane = text(match permission {
+        .Accessibility => c"x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"
+        .ScreenRecording => c"x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_ScreenCapture"
+    })
+    let _ = Mac.open(Menu.workspace(Menu.workspace_class()), Menu.url(Menu.url_class(), pane))
+}
+
+priv fn change_permission(permission: Permission) needs { Permits, Menu, Mac, UI } {
+    if permission is .ScreenRecording { let _ = Permits.request_capture() }
+    open_privacy_settings(permission)
+}
+
+priv fn permission_row(mut sheet: Sheet, title: std.ffi.CStr, action: Ref) -> PermissionStatus needs { UI, Form, Menu } {
+    row(mut sheet, title)
+    let button = action_button(sheet, action, sheet.y + 4.0)
+    Menu.title(button, text(c"Allow…"))
+    let allowed = label(sheet.root, UI.regular(UI.font(), 13.0), Form.secondary(UI.color()))
+    UI.text(allowed, text(c"Allowed"))
+    Form.align(allowed, 2)
+    UI.position(allowed, Rect { x: 324.0, y: sheet.y + 10.0, width: 144.0, height: 18.0 })
+    PermissionStatus { allowed, button }
+}
+
+priv fn permission_pane(app: Ref) -> (Ref, PermissionRows) needs { UI, Form, Menu } {
+    let sheet = new_sheet(540.0)
+    sheet.y -= 18.0
+    card_body(mut sheet, 2)
+    let accessibility = permission_row(mut sheet, c"Switch windows", input_action(app, 22))
+    let recording = permission_row(mut sheet, c"Show previews and titles", input_action(app, 23))
+    let note = pane_note(sheet)
+    UI.text(note, text(c"Already on in System Settings? Remove BloodTab, add it again and restart it."))
+    (sheet.root, PermissionRows { accessibility, recording, note })
+}
+
+priv fn show_permission(status: PermissionStatus, allowed: bool) needs { UI } {
+    UI.hide_view(status.allowed, !allowed)
+    UI.hide_view(status.button, allowed)
+}
+
+priv fn show_permissions(rows: PermissionRows) needs { UI, Mac, Capture } {
+    let trusted = Mac.trusted()
+    let recording = Capture.allowed()
+    show_permission(rows.accessibility, trusted)
+    show_permission(rows.recording, recording)
+    UI.hide_view(rows.note, trusted && recording)
+}

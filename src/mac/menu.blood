@@ -119,7 +119,6 @@ priv fn request_access(app: Ref) needs { Menu, Mac, UI } {
     let _ = Menu.choice(alert, text(c"Not Now"))
     Menu.activate(app, true)
     if Menu.show(alert) == 1000 {
-        let pane = text(c"x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility")
-        let _ = Mac.open(Menu.workspace(Menu.workspace_class()), Menu.url(Menu.url_class(), pane))
+        open_privacy_settings(.Accessibility)
     }
 }

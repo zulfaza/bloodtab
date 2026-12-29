@@ -13,7 +13,7 @@ The apps and windows in this image are invented. Try the demo at [bloodtab.makar
 3. Open **BloodTab** from **Applications**.
 4. If macOS blocks the first launch, open **System Settings → Privacy & Security**. Click **Open Anyway**. Release builds have a self-signed certificate and no Apple notarization.
 5. When BloodTab asks for permission, click **Open Settings**. Turn on **BloodTab** in the pane that opens (on macOS 27.3, **System & App Protection Override**). If it is missing, add **BloodTab** from **Applications** with **+**.
-6. For window previews, open **System Settings → Privacy & Security → Screen & System Audio Recording**. Turn on **BloodTab**. If it is missing, add **BloodTab** from **Applications** with **+**. Restart BloodTab if macOS asks.
+6. For window previews, open **Settings… → Permissions** in BloodTab. Click **Allow…** next to **Show previews and titles**. Turn on **BloodTab**. If it is missing, add **BloodTab** from **Applications** with **+**. Restart BloodTab if macOS asks.
 
 Without Screen & System Audio Recording access, the grid shows app icons. Keep only the copy in **Applications**. Releases up to 0.3.0 use a different signature, so macOS asks for permissions again when you update from them.
 
@@ -45,6 +45,7 @@ Click the drops icon in the menu bar to check the status, open **Settings…**, 
 | Shortcuts | Switch windows, switch in active app, go back |
 | Filters | Hide apps, hide windows by title |
 | Appearance | Background, theme, preview size, grid, tiles, selection, tile labels |
+| Permissions | Switch windows, show previews and titles |
 
 - **Shortcuts**: Click a shortcut. Press Command, Option, or Control with one key (no Shift). Command-Tab replaces the macOS app switcher while BloodTab runs. Shortcuts do not work in password fields because macOS hides those keys.
 - **Filters**: Title filters match part of a title (case-insensitive) and require Screen & System Audio Recording permission. Hidden apps still appear when you use the active-app shortcut.
