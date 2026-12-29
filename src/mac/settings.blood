@@ -157,6 +157,8 @@ priv extern service Form {
     fn image_size(image: Ref) -> Size
     @objc("drawInRect:")
     fn draw(image: Ref, move rect: Rect)
+    @objc("applicationIconImage")
+    fn app_icon(app: Ref) -> Ref
     @objc("isActive")
     fn is_active(app: Ref) -> bool
     @objc("isKeyWindow")
@@ -172,14 +174,13 @@ priv struct Card { title: std.ffi.CStr, rows: u64 }
 @derive(Copy)
 priv struct Pane { name: std.ffi.CStr, symbol: std.ffi.CStr, tint: Ref }
 
-@derive(Copy)
 priv struct SettingsWindow {
     window: Ref
     login: Ref
     general_note: Ref
-    recorder: Ref
-    app_recorder: Ref
-    back_recorder: Ref
+    recorder: KeyButton
+    app_recorder: KeyButton
+    back_recorder: KeyButton
     note: Ref
 }
 
@@ -212,12 +213,16 @@ priv fn new_sheet(height: f64) -> Sheet needs { UI } {
 }
 
 priv fn card(mut sheet: Sheet, spec: Card) needs { UI, Form } {
-    sheet.y -= if sheet.fresh { 26.0 } else { 38.0 }
+    sheet.y -= if sheet.fresh { 18.0 } else { 38.0 }
     let heading = label(sheet.root, UI.bold(UI.font(), 13.0), Form.primary(UI.color()))
     UI.text(heading, text(spec.title))
     UI.position(heading, Rect { x: 28.0, y: sheet.y, width: 440.0, height: 18.0 })
     sheet.y -= 8.0
-    let height = spec.rows.to_f64() * 38.0
+    card_body(mut sheet, spec.rows)
+}
+
+priv fn card_body(mut sheet: Sheet, rows: u64) needs { UI, Form } {
+    let height = rows.to_f64() * 38.0
     let panel = UI.create(Form.box_class())
     Form.box_type(panel, 4)
     UI.border_width(panel, 0.0)
@@ -325,8 +330,8 @@ priv fn action_button(sheet: Sheet, action: Ref, y: f64) -> Ref needs { UI, Form
     button
 }
 
-priv fn appearance_pane(app: Ref) -> Ref needs { UI, Form, Prefs, Menu } {
-    let sheet = new_sheet(896.0)
+priv fn appearance_pane(app: Ref, window: Ref) -> Ref needs { UI, Form, Prefs, Menu, Capture, Access, Mac, Tapping, Watching } {
+    let sheet = new_sheet(888.0)
     card(mut sheet, Card { title: c"Background", rows: 3 })
     row(mut sheet, c"Style")
     let styles: Vec<std.ffi.CStr> = [c"Solid", c"Frosted"]
@@ -352,17 +357,22 @@ priv fn appearance_pane(app: Ref) -> Ref needs { UI, Form, Prefs, Menu } {
     let scroll = UI.create(Form.scroll_class())
     Form.draws_background(scroll, false)
     Form.vertical_scroller(scroll, true)
-    UI.position(scroll, Rect { x: 0.0, y: 0.0, width: 500.0, height: 420.0 })
+    UI.position(scroll, Rect { x: 0.0, y: 0.0, width: 500.0, height: 312.0 })
     Form.document(scroll, sheet.root)
-    Form.scroll_to(sheet.root, Point { x: 0.0, y: 896.0 })
-    scroll
+    Form.scroll_to(sheet.root, Point { x: 0.0, y: 888.0 })
+    let pane = new_sheet(540.0)
+    UI.add(pane.root, scroll)
+    make_stage(pane.root, window, Point { x: 20.0, y: 328.0 })
+    pane.root
 }
 
-priv fn recorder_row(mut sheet: Sheet, app: Ref, spec: RecorderRow) -> Ref needs { UI, Form, Menu } {
+priv fn recorder_row(mut sheet: Sheet, app: Ref, spec: RecorderRow) -> KeyButton needs { UI, Form, Menu } {
     row(mut sheet, spec.title)
     let recorder = action_button(sheet, input_action(app, spec.code), sheet.y + 4.0)
     Form.describe(recorder, text(spec.description))
-    recorder
+    let caps = UI.create(UI.view())
+    UI.add(recorder, caps)
+    KeyButton { button: recorder, caps }
 }
 
 priv fn pane_note(sheet: Sheet) -> Ref needs { UI, Form } {
@@ -372,42 +382,52 @@ priv fn pane_note(sheet: Sheet) -> Ref needs { UI, Form } {
 }
 
 priv fn general_pane(app: Ref) -> (Ref, Ref, Ref) needs { UI, Form, Menu, Updates } {
-    let sheet = new_sheet(420.0)
-    card(mut sheet, Card { title: c"Application", rows: 3 })
+    let sheet = new_sheet(540.0)
+    let icon = UI.create(UI.image_view())
+    UI.image(icon, .Some(Form.app_icon(app)))
+    UI.scaling(icon, 3)
+    UI.position(icon, Rect { x: 20.0, y: sheet.y - 76.0, width: 72.0, height: 72.0 })
+    UI.add(sheet.root, icon)
+    let name = label(sheet.root, UI.bold(UI.font(), 20.0), Form.primary(UI.color()))
+    UI.text(name, text(c"BloodTab"))
+    UI.position(name, Rect { x: 104.0, y: sheet.y - 40.0, width: 200.0, height: 26.0 })
+    let version = label(sheet.root, UI.regular(UI.font(), 13.0), Form.secondary(UI.color()))
+    UI.text(version, Form.append(text(c"Version "), app_version()))
+    UI.position(version, Rect { x: 104.0, y: sheet.y - 62.0, width: 200.0, height: 18.0 })
+    Menu.title(action_button(sheet, input_action(app, 6), sheet.y - 55.0), text(c"Check for Updates"))
+    sheet.y -= 92.0
+    card_body(mut sheet, 2)
     let login = switch_row(mut sheet, c"Launch at login")
     Menu.target(login, input_action(app, 5))
     Form.action(login, Menu.selector(c"invoke"))
-    row(mut sheet, c"Version")
-    let version = value_label(sheet)
-    UI.text(version, app_version())
-    UI.position(version, Rect { x: 220.0, y: sheet.y + 10.0, width: 92.0, height: 18.0 })
-    Menu.title(action_button(sheet, input_action(app, 6), sheet.y + 4.0), text(c"Check for Updates"))
-    row(mut sheet, c"Close BloodTab")
+    row(mut sheet, c"Stop switching windows")
     let quit = action_button(sheet, app, sheet.y + 4.0)
     Form.action(quit, Menu.selector(c"terminate:"))
-    Menu.title(quit, text(c"Quit"))
+    Menu.title(quit, text(c"Quit BloodTab"))
     (sheet.root, login, pane_note(sheet))
 }
 
-priv fn shortcut_pane(app: Ref) -> (Ref, Ref, Ref, Ref, Ref) needs { UI, Form, Menu } {
-    let sheet = new_sheet(420.0)
-    card(mut sheet, Card { title: c"Window switcher", rows: 3 })
+priv fn shortcut_pane(app: Ref) -> (Ref, KeyButton, KeyButton, KeyButton, Ref) needs { UI, Form, Menu, Caps } {
+    let sheet = new_sheet(540.0)
+    card(mut sheet, Card { title: c"Open the grid", rows: 3 })
     let recorder = recorder_row(mut sheet, app, RecorderRow { title: c"Switch windows", description: c"Switch windows shortcut", code: 1 })
     let app_recorder = recorder_row(mut sheet, app, RecorderRow { title: c"Switch in active app", description: c"Switch in active app shortcut", code: 16 })
     let back_recorder = recorder_row(mut sheet, app, RecorderRow { title: c"Go back", description: c"Go back shortcut", code: 2 })
     let note = pane_note(sheet)
-    Menu.title(action_button(sheet, input_action(app, 3), sheet.y - 66.0), text(c"Reset to Defaults"))
+    sheet.y -= 24.0
+    grid_keys_card(mut sheet)
+    Menu.title(action_button(sheet, input_action(app, 3), sheet.y - 42.0), text(c"Reset to Defaults"))
     (sheet.root, recorder, app_recorder, back_recorder, note)
 }
 
 priv fn pane_icon(pane: Pane) -> Ref needs { UI, Form, Capture, Menu } {
     let icon = Form.canvas(Capture.alloc(Capture.image_class()), Size { width: 20.0, height: 20.0 })
-    let white = color(1.0, 1.0, 1.0)
+    let rose = color(1.0, 0.54, 0.56)
     Form.begin_drawing(icon)
     Form.use_color(pane.tint)
     Form.fill_path(Form.rounded_path(Form.path_class(), Rect { x: 0.0, y: 0.0, width: 20.0, height: 20.0 }, 5.0, 5.0))
     if Form.symbol(Capture.image_class(), text(pane.symbol), text(pane.name)) is .Some(plain) {
-        let symbol = Form.styled(plain, Form.symbol_color(Form.symbol_style(), white))
+        let symbol = Form.styled(plain, Form.symbol_color(Form.symbol_style(), rose))
         let size = Form.image_size(symbol)
         let longest = if size.width > size.height { size.width } else { size.height }
         let width = size.width * 13.0 / longest
@@ -461,42 +481,42 @@ priv fn sidebar(list: Ref) -> Ref needs { UI, Form } {
     scroll
 }
 
-priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Access, Matching, Menu, Capture, Typing, Updates } {
+priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Access, Matching, Menu, Capture, Typing, Updates, Mac, Tapping, Watching, Caps } {
     let window = UI.create(Form.window_class())
     UI.style(window, 32771)
     Form.release_on_close(window, false)
     Menu.title(window, text(c"BloodTab Settings"))
     Form.title_visibility(window, 1)
     Form.clear_titlebar(window, true)
-    Form.resize(window, Size { width: 700.0, height: 480.0 })
+    Form.resize(window, Size { width: 700.0, height: 600.0 })
     let root = UI.content(window)
     let list = pane_list([
-        Pane { name: c"General", symbol: c"gearshape.fill", tint: color(0.56, 0.56, 0.58) }
-        Pane { name: c"Shortcuts", symbol: c"keyboard.fill", tint: color(0.56, 0.56, 0.58) }
-        Pane { name: c"Filters", symbol: c"line.3.horizontal.decrease", tint: color(0.56, 0.56, 0.58) }
-        Pane { name: c"Appearance", symbol: c"circle.lefthalf.filled", tint: color(0.08, 0.08, 0.09) }
+        Pane { name: c"General", symbol: c"gearshape.fill", tint: color(0.29, 0.055, 0.133) }
+        Pane { name: c"Shortcuts", symbol: c"keyboard.fill", tint: color(0.29, 0.055, 0.133) }
+        Pane { name: c"Filters", symbol: c"line.3.horizontal.decrease", tint: color(0.29, 0.055, 0.133) }
+        Pane { name: c"Appearance", symbol: c"circle.lefthalf.filled", tint: color(0.29, 0.055, 0.133) }
     ])
     let backdrop = UI.create(UI.blur())
     UI.material(backdrop, 7)
-    UI.position(backdrop, Rect { x: 0.0, y: 0.0, width: 200.0, height: 480.0 })
+    UI.position(backdrop, Rect { x: 0.0, y: 0.0, width: 200.0, height: 600.0 })
     UI.add(root, backdrop)
     let menu = sidebar(list)
-    UI.position(menu, Rect { x: 0.0, y: 0.0, width: 200.0, height: 432.0 })
+    UI.position(menu, Rect { x: 0.0, y: 0.0, width: 200.0, height: 552.0 })
     UI.add(backdrop, menu)
     let divider = UI.create(Form.box_class())
     Form.box_type(divider, 2)
-    UI.position(divider, Rect { x: 199.5, y: 0.0, width: 1.0, height: 480.0 })
+    UI.position(divider, Rect { x: 199.5, y: 0.0, width: 1.0, height: 600.0 })
     UI.add(root, divider)
-    let title = label(root, UI.bold(UI.font(), 15.0), Form.primary(UI.color()))
-    UI.position(title, Rect { x: 220.0, y: 442.0, width: 440.0, height: 20.0 })
+    let title = label(root, UI.bold(UI.font(), 18.0), Form.primary(UI.color()))
+    UI.position(title, Rect { x: 220.0, y: 560.0, width: 440.0, height: 24.0 })
     Form.bind(title, text(c"value"), list, text(c"selection.name"), .None)
     let tabs = UI.create(Form.tabs_class())
     Form.tabs_type(tabs, 6)
-    UI.position(tabs, Rect { x: 200.0, y: 0.0, width: 500.0, height: 420.0 })
+    UI.position(tabs, Rect { x: 200.0, y: 0.0, width: 500.0, height: 540.0 })
     UI.add(root, tabs)
     let (general, login, general_note) = general_pane(app)
     let (shortcuts, recorder, app_recorder, back_recorder, note) = shortcut_pane(app)
-    let views = [general, shortcuts, filter_pane(), appearance_pane(app)]
+    let views = [general, shortcuts, filter_pane(), appearance_pane(app, window)]
     for view in views {
         let tab = UI.create(Form.tab_class())
         Form.tab_view(tab, view)
@@ -509,11 +529,14 @@ priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Acces
     settings
 }
 
-priv fn show_shortcuts(settings: SettingsWindow) needs { UI, Form, Prefs, Menu, Typing } {
+priv fn show_shortcuts(settings: SettingsWindow) needs { UI, Form, Prefs, Menu, Typing, Caps } {
     let shortcut = load_shortcut(.Windows)
-    Menu.title(settings.recorder, shortcut.label)
-    Menu.title(settings.app_recorder, if load_app_shortcut() is .Some(app) { app.label } else { text(c"Not set") })
-    Menu.title(settings.back_recorder, back_label(shortcut, load_back(shortcut)))
+    show_keys(settings.recorder, shortcut_names(shortcut))
+    match load_app_shortcut() {
+        .Some(app) => show_keys(settings.app_recorder, shortcut_names(app))
+        .None => show_prompt(settings.app_recorder, c"Not set")
+    }
+    show_keys(settings.back_recorder, back_names(shortcut, load_back(shortcut)))
     UI.text(settings.note, text(c"Hold the shortcut to show the grid. Go back selects the previous item."))
 }
 

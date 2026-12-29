@@ -128,11 +128,17 @@ priv fn modifier_label(modifiers: u64) -> Ref needs { UI, Form } {
     label
 }
 
-priv fn back_label(shortcut: Shortcut, back: Back) -> Ref needs { UI, Form, Typing } {
+priv fn shortcut_names(shortcut: Shortcut) -> KeyNames needs { UI, Form, Typing } {
+    let modifiers = modifier_label(shortcut.held)
+    KeyNames { modifiers, name: Typing.suffix(shortcut.label, UI.length(modifiers)) }
+}
+
+priv fn back_names(shortcut: Shortcut, back: Back) -> KeyNames needs { UI, Form, Typing } {
     let shifted = modifier_label(shortcut.held | 0x20000)
+    let plain = shortcut_names(shortcut)
     match back {
-        .ShiftedShortcut => Form.append(shifted, Typing.suffix(shortcut.label, UI.length(modifier_label(shortcut.held))))
-        .Key { shift, name, .. } => Form.append(if shift { shifted } else { modifier_label(shortcut.held) }, name)
+        .ShiftedShortcut => KeyNames { modifiers: shifted, name: plain.name }
+        .Key { shift, name, .. } => KeyNames { modifiers: if shift { shifted } else { plain.modifiers }, name }
     }
 }
 
@@ -225,9 +231,9 @@ priv fn is_free(scope: Scope, shortcut: Shortcut) -> bool needs { UI, Prefs } {
     }
 }
 
-priv fn record_shortcut(settings: SettingsWindow, scope: Scope) needs { UI, Form, Prefs, Access, Menu, Keys, Typing } {
+priv fn record_shortcut(settings: SettingsWindow, scope: Scope) needs { UI, Form, Prefs, Access, Menu, Keys, Typing, Caps } {
     let recorder = match scope { .Windows => settings.recorder, .App => settings.app_recorder }
-    Menu.title(recorder, text(c"Type shortcut…"))
+    show_prompt(recorder, c"Type shortcut…")
     UI.text(settings.note, text(c"Hold ⌘, ⌥ or ⌃ and press a key. Press Escape to cancel."))
     while true {
         let .Some(event) = type_key(settings) else { return }
@@ -244,10 +250,10 @@ priv fn record_shortcut(settings: SettingsWindow, scope: Scope) needs { UI, Form
     }
 }
 
-priv fn record_back(settings: SettingsWindow) needs { UI, Form, Prefs, Access, Menu, Keys, Typing } {
+priv fn record_back(settings: SettingsWindow) needs { UI, Form, Prefs, Access, Menu, Keys, Typing, Caps } {
     let shortcut = load_shortcut(.Windows)
     let app = load_app_shortcut()
-    Menu.title(settings.back_recorder, text(c"Type key…"))
+    show_prompt(settings.back_recorder, c"Type key…")
     UI.text(settings.note, text(c"Press a key, with or without ⇧. Press Escape to cancel."))
     while true {
         let .Some(event) = type_key(settings) else { return }

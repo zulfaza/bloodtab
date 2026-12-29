@@ -59,6 +59,8 @@ Use **Filters** to hide items from the grid. Press Return after each entry. Bloo
 
 **Check for Updates** compares the app version with the latest [GitHub release](https://github.com/zulfaza/bloodtab/releases). If there is a newer version, it opens the release page. BloodTab does not check automatically.
 
+**Appearance** shows a preview of the tiles. It changes while you move a control. It shows two tiles at most, and it makes large tiles smaller to fit. **Shortcuts** also lists the keys that work while the grid is open.
+
 Shortcuts and Appearance have a **Reset to Defaults** button. It resets only that section.
 
 BloodTab makes the tiles smaller if they do not fit on the screen.

@@ -1,0 +1,126 @@
+namespace bloodtab
+
+priv extern service Watching {
+    @c_symbol("bloodtab_settings_change")
+    fn callback() -> std.ffi.CFn<fn(u64, u64, u64) -> ()>
+    fn create(allocator: u64, activities: u64, repeats: bool, order: i64, callback: std.ffi.CFn<fn(u64, u64, u64) -> ()>, mut context: WatchContext) -> Ref = "CFRunLoopObserverCreate"
+    fn add(run_loop: Ref, observer: Ref, mode: Ref) = "CFRunLoopAddObserver"
+    @objc("isVisible")
+    fn is_visible(window: Ref) -> bool
+    @objc("isEqual:")
+    fn equals(value: Ref, other: Ref) -> bool
+    @objc("setBoundsSize:")
+    fn magnify(view: Ref, move size: Size)
+    @objc("setBlendingMode:")
+    fn blending(view: Ref, mode: i64)
+}
+
+@repr(C) @derive(Copy)
+priv struct WatchContext { version: i64, info: u64, retain: u64, release: u64, describe: u64 }
+
+priv struct Stage { panel: Panel, lens: Ref, drawn: bool }
+
+priv fn stage_size() -> Size { Size { width: 460.0, height: 208.0 } }
+
+priv fn stage_backdrop() -> Ref needs { UI, Form, Capture } {
+    let Size { width, height } = stage_size()
+    let image = Form.canvas(Capture.alloc(Capture.image_class()), stage_size())
+    Form.begin_drawing(image)
+    Form.use_color(color(0.29, 0.055, 0.133))
+    Form.fill_path(Form.rounded_path(Form.path_class(), Rect { x: 0.0, y: 0.0, width, height }, 0.0, 0.0))
+    let drops: Vec<(f64, Ref)> = [(-6.0, color(0.55, 0.11, 0.21)), (92.0, color(1.0, 0.54, 0.56)), (196.0, color(0.85, 0.17, 0.27))]
+    if Form.symbol(Capture.image_class(), text(c"drop.fill"), text(c"")) is .Some(plain) {
+        for drop in drops {
+            let shape = Form.styled(plain, Form.symbol_color(Form.symbol_style(), drop.1))
+            Form.draw(shape, Rect { x: drop.0, y: -34.0, width: 236.0, height: 276.0 })
+        }
+    }
+    Form.end_drawing(image)
+    image
+}
+
+priv fn make_stage(parent: Ref, window: Ref, at: Point) needs { UI, Form, Capture, Access, Prefs, Mac, Menu, Tapping, Watching } {
+    let Size { width, height } = stage_size()
+    let frame = UI.create(UI.view())
+    let _ = rounded(frame, 12.0)
+    UI.position(frame, Rect { x: at.x, y: at.y, width, height })
+    Form.describe(frame, text(c"Preview of the grid"))
+    UI.add(parent, frame)
+    let full = Rect { x: 0.0, y: 0.0, width, height }
+    let backdrop = UI.create(UI.image_view())
+    UI.image(backdrop, .Some(stage_backdrop()))
+    UI.position(backdrop, full)
+    UI.add(frame, backdrop)
+    let lens = UI.create(UI.view())
+    UI.backed(lens, true)
+    UI.position(lens, full)
+    UI.add(frame, lens)
+    let root = UI.create(UI.view())
+    UI.backed(root, true)
+    UI.add(lens, root)
+    let panel = make_grid(window, root)
+    Watching.blending(panel.blur, 1)
+    let stage = Stage { panel, lens, drawn: false }
+    draw_stage(mut stage)
+    let context = WatchContext { version: 0, info: std.hot.box_new(move stage), retain: 0, release: 0, describe: 0 }
+    let observer = Watching.create(0, 32, true, 0, Watching.callback(), mut context)
+    Watching.add(Tapping.current(), observer, text(c"kCFRunLoopDefaultMode"))
+    Watching.add(Tapping.current(), observer, text(c"NSEventTrackingRunLoopMode"))
+}
+
+priv fn same_style(a: Style, b: Style) -> bool needs { Watching } {
+    let background = match a.background {
+        .Solid => b.background is .Solid
+        .Frosted => b.background is .Frosted
+        .Glass => b.background is .Glass
+    }
+    let size = a.preview.width == b.preview.width && a.preview.height == b.preview.height && a.columns == b.columns && a.spacing == b.spacing && a.icon == b.icon
+    let look = a.opacity == b.opacity && a.dark == b.dark && a.radius == b.radius && a.unselected == b.unselected && a.border == b.border
+    background && size && look && a.name == b.name && a.title == b.title && Watching.equals(a.highlight, b.highlight)
+}
+
+priv fn sample_choices(count: u64) -> Vec<Choice> needs { UI, Mac, Menu } {
+    let list = Vec<Choice>.new()
+    let apps = Mac.apps(Menu.workspace(Menu.workspace_class()))
+    for i in 0..Mac.count(apps) {
+        let app = Mac.item(apps, i)
+        if list.len() == count { break }
+        if Mac.policy(app) != 0 { continue }
+        let title = if list.len() + 1 == count { c"Selected window" } else { c"Current window" }
+        list.push(.Visible(Window { pid: 0, id: 0, app, title: .Some(text(title)) }))
+    }
+    list
+}
+
+priv fn draw_stage(mut stage: Stage) needs { UI, Form, Prefs, Mac, Menu, Capture, Access, Watching } {
+    let style = load_style()
+    if style.columns > 2 { style.columns = 2 }
+    if stage.drawn && same_style(stage.panel.style, style) { return }
+    let list = sample_choices(style.columns)
+    if list.len() == 0 { return }
+    let _ = Capture.retain(style.highlight)
+    if stage.drawn { Capture.release(stage.panel.style.highlight) }
+    apply_style(mut stage.panel, move style)
+    let size = measure_grid(stage.panel.style, list.len())
+    let Size { width, height } = stage_size()
+    let x_scale = (width - 28.0) / size.whole.width
+    let y_scale = (height - 28.0) / size.whole.height
+    let fit = if x_scale < y_scale { x_scale } else { y_scale }
+    let scale = if fit < 0.6 { fit } else { 0.6 }
+    let x = (width / scale - size.whole.width) / 2.0
+    let y = (height / scale - size.whole.height) / 2.0
+    UI.position(stage.panel.root, Rect { x, y, width: size.whole.width, height: size.whole.height })
+    Watching.magnify(stage.lens, Size { width: width / scale, height: height / scale })
+    arrange(stage.panel, list, list.len() - 1, size)
+    show_missing_icons(stage.panel)
+    stage.drawn = true
+}
+
+@c_fn("bloodtab_settings_change")
+priv fn settings_change(_observer: u64, _activity: u64, info: u64) needs { UI, Form, Prefs, Mac, Menu, Capture, Access, Watching } {
+    let pool = UI.pool()
+    defer UI.drain(pool)
+    let _ = std.hot.try_with_box_mut<Stage, ()>(info, { mut stage =>
+        if Watching.is_visible(stage.panel.window) { draw_stage(mut stage) }
+    })
+}

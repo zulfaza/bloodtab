@@ -45,24 +45,28 @@ priv fn hides_window(filters: Filters, window: Window) -> bool needs { UI, Match
     false
 }
 
-priv fn filter_card(mut sheet: Sheet, title: std.ffi.CStr, setting: Setting) needs { UI, Form, Prefs, Access, Matching } {
-    card(mut sheet, Card { title, rows: 2 })
+@derive(Copy)
+priv struct FilterCard { title: std.ffi.CStr, example: std.ffi.CStr, setting: Setting }
+
+priv fn filter_card(mut sheet: Sheet, spec: FilterCard) needs { UI, Form, Prefs, Access, Matching } {
+    card(mut sheet, Card { title: spec.title, rows: 2 })
     sheet.fresh = false
     sheet.y -= 76.0
     let field = UI.create(Matching.field_class())
-    Form.describe(field, text(title))
+    Form.describe(field, text(spec.title))
     UI.position(field, Rect { x: 32.0, y: sheet.y + 10.0, width: 436.0, height: 56.0 })
     UI.add(sheet.root, field)
     let options = UI.create(Prefs.dictionary())
     Prefs.put(options, Access.boolean(Access.number_class(), true), text(c"NSContinuouslyUpdatesValue"))
-    let path = Form.append(text(c"values."), setting_key(setting))
+    Prefs.put(options, text(spec.example), text(c"NSNullPlaceholder"))
+    let path = Form.append(text(c"values."), setting_key(spec.setting))
     Form.bind(field, text(c"value"), Form.controller(Form.controller_class()), path, .Some(options))
 }
 
 priv fn filter_pane() -> Ref needs { UI, Form, Prefs, Access, Matching } {
-    let sheet = new_sheet(420.0)
-    filter_card(mut sheet, c"Hide apps", .HiddenApps)
-    filter_card(mut sheet, c"Hide windows with this text in the title", .HiddenTitles)
-    UI.text(pane_note(sheet), text(c"Type an app name or a part of a title. Press Return after each entry."))
+    let sheet = new_sheet(540.0)
+    filter_card(mut sheet, FilterCard { title: c"Hide apps", example: c"App name", setting: .HiddenApps })
+    filter_card(mut sheet, FilterCard { title: c"Hide windows with this text in the title", example: c"Part of a title", setting: .HiddenTitles })
+    UI.text(pane_note(sheet), text(c"Press Return after each entry."))
     sheet.root
 }

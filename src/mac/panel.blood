@@ -157,6 +157,7 @@ priv struct Tile { cache_key: Ref, title_key: Ref, view: Ref, icon: Ref, name: R
 priv struct Panel {
     previews: Ref
     window: Ref
+    root: Ref
     blur: Ref
     glass: Option<Ref>
     shade: Ref
@@ -200,7 +201,10 @@ priv fn make_panel() -> Panel needs { UI, Access, Prefs, Capture } {
     UI.ignore(window, false)
     UI.opaque(window, false)
     UI.background(window, UI.clear(UI.color()))
-    let root = UI.content(window)
+    make_grid(window, UI.content(window))
+}
+
+priv fn make_grid(window: Ref, root: Ref) -> Panel needs { UI, Access, Prefs, Capture } {
     UI.border_width(rounded(root, 12.0), 1.0)
     let blur = UI.create(UI.blur())
     UI.material(blur, 13)
@@ -236,7 +240,7 @@ priv fn make_panel() -> Panel needs { UI, Access, Prefs, Capture } {
     }
     let previews = UI.create(Capture.cache_class())
     Capture.limit(previews, 16)
-    Panel { previews, window, blur, glass, shade, tiles, style: load_style() }
+    Panel { previews, window, root, blur, glass, shade, tiles, style: load_style() }
 }
 
 priv fn apply_style(mut panel: Panel, move next: Style) needs { UI } {
@@ -244,8 +248,8 @@ priv fn apply_style(mut panel: Panel, move next: Style) needs { UI } {
     let style: view Style = panel.style
     let dark = style.dark
     let name = if dark { c"NSAppearanceNameDarkAqua" } else { c"NSAppearanceNameAqua" }
-    UI.set_appearance(panel.window, UI.appearance(UI.appearance_class(), text(name)))
-    let root = UI.layer(UI.content(panel.window))
+    UI.set_appearance(panel.root, UI.appearance(UI.appearance_class(), text(name)))
+    let root = UI.layer(panel.root)
     UI.radius(root, style.radius + 2.0)
     UI.border(root, UI.cg(if dark { color(0.21, 0.21, 0.22) } else { color(0.80, 0.80, 0.82) }))
     UI.hide_view(panel.blur, !(style.background is .Frosted))
@@ -343,13 +347,17 @@ priv fn populate(slot: Slot, choice: Choice, style: Style) needs { UI, Form } {
     UI.image(tile.preview, if choice is .Visible(_) { .None } else { icon })
 }
 
-priv fn layout(panel: Panel, list: Vec<Choice>, selected: u64) needs { UI, Form } {
-    let style: view Style = panel.style
+@derive(Copy)
+priv struct GridSize { tile: Size, whole: Size }
+
+priv fn grid_margin(style: Style) -> f64 { style.spacing * 13.0 / 16.0 }
+
+priv fn measure_grid(style: Style, count: u64) -> GridSize needs { UI } {
     let gap = style.spacing
-    let margin = gap * 13.0 / 16.0
+    let margin = grid_margin(style)
     let screen = UI.bounds(UI.screen(UI.screen_class()))
-    let columns = if list.len() < style.columns { list.len() } else { style.columns }
-    let rows: u64 = if list.len() > style.columns { 2 } else { 1 }
+    let columns = if count < style.columns { count } else { style.columns }
+    let rows: u64 = if count > style.columns { 2 } else { 1 }
     let x_gaps = 2.0 * margin + gap * (columns - 1).to_f64()
     let y_gaps = 2.0 * margin + gap * (rows - 1).to_f64()
     let max_width = (screen.width * 0.91 - x_gaps) / columns.to_f64()
@@ -359,11 +367,29 @@ priv fn layout(panel: Panel, list: Vec<Choice>, selected: u64) needs { UI, Form 
     let w = if wanted < max_width { wanted } else { max_width }
     let scaled = (w - 16.0) * style.preview.height / style.preview.width + header + 16.0
     let h = if scaled < max_height { scaled } else { max_height }
-    let width = w * columns.to_f64() + x_gaps
-    let height = h * rows.to_f64() + y_gaps
+    GridSize {
+        tile: Size { width: w, height: h }
+        whole: Size { width: w * columns.to_f64() + x_gaps, height: h * rows.to_f64() + y_gaps }
+    }
+}
+
+priv fn layout(panel: Panel, list: Vec<Choice>, selected: u64) needs { UI, Form } {
+    let size = measure_grid(panel.style, list.len())
+    let screen = UI.bounds(UI.screen(UI.screen_class()))
+    let Size { width, height } = size.whole
     let x = screen.x + (screen.width - width) / 2.0
     let y = screen.y + (screen.height - height) / 2.0
     UI.frame(panel.window, Rect { x, y, width, height }, false)
+    arrange(panel, list, selected, size)
+}
+
+priv fn arrange(panel: Panel, list: Vec<Choice>, selected: u64, size: GridSize) needs { UI, Form } {
+    let style: view Style = panel.style
+    let gap = style.spacing
+    let margin = grid_margin(style)
+    let columns = if list.len() < style.columns { list.len() } else { style.columns }
+    let Size { width, height } = size.whole
+    let Size { width: w, height: h } = size.tile
     let full = Rect { x: 0.0, y: 0.0, width, height }
     UI.position(panel.blur, full)
     UI.position(panel.shade, full)

@@ -1,0 +1,104 @@
+namespace bloodtab
+
+priv extern service Caps {
+    @objc("fittingSize")
+    fn fitting(view: Ref) -> Size
+    @objc("setImagePosition:")
+    fn image_position(button: Ref, position: u64)
+    @objc("setAccessibilityTitle:")
+    fn announce(button: Ref, title: Ref)
+    @objc("setSubviews:")
+    fn replace(view: Ref, views: Ref)
+    @objc("controlBackgroundColor")
+    fn face(cls: Ref) -> Ref
+    @objc("tertiaryLabelColor")
+    fn edge(cls: Ref) -> Ref
+    @objc("substringWithRange:")
+    fn part(value: Ref, move range: Range) -> Ref
+}
+
+@repr(C) @derive(Copy)
+priv struct Range { start: u64, length: u64 }
+
+@derive(Copy)
+priv struct KeyButton { button: Ref, caps: Ref }
+
+@derive(Copy)
+priv struct KeyNames { modifiers: Ref, name: Ref }
+
+priv fn keycap(parent: Ref, name: Ref, at: Point) -> f64 needs { UI, Form, Caps } {
+    let cap = UI.create(Form.box_class())
+    let caption = label(cap, UI.regular(UI.font(), 12.0), Form.primary(UI.color()))
+    UI.text(caption, name)
+    let size = Caps.fitting(caption)
+    let width = if size.width + 10.0 > 22.0 { size.width + 10.0 } else { 22.0 }
+    let base = UI.create(Form.box_class())
+    Form.box_type(base, 4)
+    UI.border_width(base, 0.0)
+    UI.radius(base, 5.0)
+    Form.fill(base, Caps.edge(UI.color()))
+    UI.position(base, Rect { x: at.x, y: at.y, width, height: 22.0 })
+    UI.add(parent, base)
+    Form.box_type(cap, 4)
+    UI.border_width(cap, 1.0)
+    UI.border(cap, Caps.edge(UI.color()))
+    UI.radius(cap, 5.0)
+    Form.fill(cap, Caps.face(UI.color()))
+    UI.position(cap, Rect { x: at.x, y: at.y + 2.0, width, height: 20.0 })
+    UI.add(parent, cap)
+    Form.align(caption, 1)
+    UI.position(caption, Rect { x: at.x, y: at.y + 4.0, width, height: 16.0 })
+    UI.add(parent, caption)
+    width
+}
+
+priv fn show_keys(target: KeyButton, keys: KeyNames) needs { UI, Form, Menu, Caps } {
+    let title = Form.append(keys.modifiers, keys.name)
+    Menu.title(target.button, title)
+    Caps.announce(target.button, title)
+    Caps.image_position(target.button, 1)
+    Caps.replace(target.caps, UI.create(Form.array_class()))
+    let x: f64 = 0.0
+    for i in 0..UI.length(keys.modifiers) {
+        x += 4.0 + keycap(target.caps, Caps.part(keys.modifiers, Range { start: i, length: 1 }), Point { x, y: 0.0 })
+    }
+    x += keycap(target.caps, keys.name, Point { x, y: 0.0 })
+    UI.position(target.caps, Rect { x: (144.0 - x) / 2.0, y: 4.0, width: x, height: 22.0 })
+    UI.hide_view(target.caps, false)
+}
+
+priv fn show_prompt(target: KeyButton, prompt: std.ffi.CStr) needs { UI, Menu, Caps } {
+    Menu.title(target.button, text(prompt))
+    Caps.announce(target.button, text(prompt))
+    Caps.image_position(target.button, 0)
+    UI.hide_view(target.caps, true)
+}
+
+@derive(Copy)
+priv struct GridKey { first: std.ffi.CStr, second: Option<std.ffi.CStr>, action: std.ffi.CStr }
+
+priv fn grid_keys_card(mut sheet: Sheet) needs { UI, Form, Caps } {
+    card(mut sheet, Card { title: c"While the grid is open", rows: 4 })
+    let keys = [
+        GridKey { first: c"←", second: .Some(c"→"), action: c"Previous or next item" }
+        GridKey { first: c"↑", second: .Some(c"↓"), action: c"Row above or below" }
+        GridKey { first: c"↩", second: .None, action: c"Switch now" }
+        GridKey { first: c"esc", second: .None, action: c"Cancel" }
+        GridKey { first: c"W", second: .None, action: c"Close window" }
+        GridKey { first: c"M", second: .None, action: c"Minimize window" }
+        GridKey { first: c"H", second: .None, action: c"Hide app" }
+        GridKey { first: c"Q", second: .None, action: c"Quit app" }
+    ]
+    for i in 0..keys.len() {
+        let entry = keys[i]
+        let x = if i < 4 { 32.0 } else { 292.0 }
+        let y = sheet.y - 30.0 - (i % 4).to_f64() * 36.0 - 1.0
+        let used = keycap(sheet.root, text(entry.first), Point { x, y })
+        if entry.second is .Some(name) { let _ = keycap(sheet.root, text(name), Point { x: x + used + 4.0, y }) }
+        let caption = label(sheet.root, UI.regular(UI.font(), 13.0), Form.primary(UI.color()))
+        UI.text(caption, text(entry.action))
+        UI.position(caption, Rect { x: x + (if i < 4 { 62.0 } else { 32.0 }), y: y + 2.0, width: 170.0, height: 18.0 })
+    }
+    sheet.y -= 152.0
+    sheet.fresh = false
+}
