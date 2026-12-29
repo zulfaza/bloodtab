@@ -22,33 +22,76 @@ priv enum Back { ShiftedShortcut, Key { code: u32, shift: bool, name: Ref } }
 @derive(Copy)
 priv enum Typed<T> { Accepted(T), Rejected(std.ffi.CStr) }
 
-priv fn default_shortcut() -> Shortcut needs { UI } {
-    Shortcut { code: 48, held: 0x80000, label: text(c"⌥⇥") }
+@derive(Copy)
+priv enum Scope { Windows, App }
+
+@derive(Copy)
+priv struct ShortcutKeys { code: Setting, held: Setting, label: Setting }
+
+priv fn shortcut_keys(scope: Scope) -> ShortcutKeys {
+    match scope {
+        .Windows => ShortcutKeys { code: .ShortcutKey, held: .ShortcutModifiers, label: .ShortcutLabel }
+        .App => ShortcutKeys { code: .AppShortcutKey, held: .AppShortcutModifiers, label: .AppShortcutLabel }
+    }
 }
 
-priv fn load_shortcut() -> Shortcut needs { UI, Prefs } {
+priv fn default_shortcut(scope: Scope) -> Shortcut needs { UI } {
+    match scope {
+        .Windows => Shortcut { code: 48, held: 0x80000, label: text(c"⌥⇥") }
+        .App => Shortcut { code: 50, held: 0x80000, label: text(c"⌥`") }
+    }
+}
+
+priv fn load_shortcut(scope: Scope) -> Shortcut needs { UI, Prefs } {
     let prefs = Prefs.shared(Prefs.class())
-    let .Some(label) = Prefs.string(prefs, setting_key(.ShortcutLabel)) else { return default_shortcut() }
-    let code = Prefs.integer(prefs, setting_key(.ShortcutKey))
-    let held = Prefs.integer(prefs, setting_key(.ShortcutModifiers))
-    if code < 0 || code > 127 || held <= 0 { return default_shortcut() }
+    let keys = shortcut_keys(scope)
+    let .Some(label) = Prefs.string(prefs, setting_key(keys.label)) else { return default_shortcut(scope) }
+    let code = Prefs.integer(prefs, setting_key(keys.code))
+    let held = Prefs.integer(prefs, setting_key(keys.held))
+    if code < 0 || code > 127 || held <= 0 { return default_shortcut(scope) }
     let modifiers = held.to_u64() & 0x1c0000
-    if modifiers == 0 { return default_shortcut() }
+    if modifiers == 0 { return default_shortcut(scope) }
     Shortcut { code: code.to_u32(), held: modifiers, label }
 }
 
-priv fn save_shortcut(shortcut: Shortcut) needs { UI, Prefs, Access } {
+priv fn is_taken(app: Shortcut, windows: Shortcut, back: Back) -> bool {
+    let combo = Combo { code: app.code, modifiers: app.held.to_u32() }
+    let bindings = shortcut_bindings(windows, back)
+    combo == bindings.forward || combo == bindings.backward
+}
+
+priv fn load_app_shortcut() -> Option<Shortcut> needs { UI, Prefs } {
+    let app = load_shortcut(.App)
+    let windows = load_shortcut(.Windows)
+    if is_taken(app, windows, load_back(windows)) { .None } else { .Some(app) }
+}
+
+priv fn load_shortcuts() -> Shortcuts needs { UI, Prefs } {
+    let windows = load_shortcut(.Windows)
+    let app: Option<Bindings> = match load_app_shortcut() {
+        .Some(shortcut) => .Some(shortcut_bindings(shortcut, load_back(shortcut)))
+        .None => .None
+    }
+    Shortcuts { windows: shortcut_bindings(windows, load_back(windows)), app }
+}
+
+priv fn save_shortcut(scope: Scope, shortcut: Shortcut) needs { UI, Prefs, Access } {
     let prefs = Prefs.shared(Prefs.class())
-    Prefs.put(prefs, UI.number(Access.number_class(), shortcut.code.to_i32()), setting_key(.ShortcutKey))
-    Prefs.put(prefs, UI.number(Access.number_class(), shortcut.held.to_i32()), setting_key(.ShortcutModifiers))
-    Prefs.put(prefs, shortcut.label, setting_key(.ShortcutLabel))
+    let keys = shortcut_keys(scope)
+    Prefs.put(prefs, UI.number(Access.number_class(), shortcut.code.to_i32()), setting_key(keys.code))
+    Prefs.put(prefs, UI.number(Access.number_class(), shortcut.held.to_i32()), setting_key(keys.held))
+    Prefs.put(prefs, shortcut.label, setting_key(keys.label))
 }
 
 priv fn reset_shortcuts() needs { UI, Prefs, Access } {
     let prefs = Prefs.shared(Prefs.class())
-    Prefs.remove(prefs, setting_key(.ShortcutKey))
-    Prefs.remove(prefs, setting_key(.ShortcutModifiers))
-    Prefs.remove(prefs, setting_key(.ShortcutLabel))
+    let scopes: Vec<Scope> = [.Windows, .App]
+    for scope in scopes {
+        let keys = shortcut_keys(scope)
+        Prefs.remove(prefs, setting_key(keys.code))
+        Prefs.remove(prefs, setting_key(keys.held))
+        Prefs.remove(prefs, setting_key(keys.label))
+    }
     save_back(.ShiftedShortcut)
 }
 
@@ -94,12 +137,13 @@ priv fn back_label(shortcut: Shortcut, back: Back) -> Ref needs { UI, Form, Typi
 }
 
 priv fn shortcut_bindings(shortcut: Shortcut, back: Back) -> Bindings {
-    let shifted = shortcut.held | 0x20000
+    let held = shortcut.held.to_u32()
+    let shifted = held | 0x20000
     Bindings {
-        forward: Combo { code: shortcut.code, modifiers: shortcut.held }
+        forward: Combo { code: shortcut.code, modifiers: held }
         backward: match back {
             .ShiftedShortcut => Combo { code: shortcut.code, modifiers: shifted }
-            .Key { code, shift, .. } => Combo { code, modifiers: if shift { shifted } else { shortcut.held } }
+            .Key { code, shift, .. } => Combo { code, modifiers: if shift { shifted } else { held } }
         }
     }
 }
@@ -171,15 +215,29 @@ priv fn type_key(settings: SettingsWindow) -> Option<Ref> needs { UI, Form, Keys
     .None
 }
 
-priv fn record_shortcut(settings: SettingsWindow) needs { UI, Form, Prefs, Access, Menu, Keys, Typing } {
-    Menu.title(settings.recorder, text(c"Type shortcut…"))
+priv fn is_free(scope: Scope, shortcut: Shortcut) -> bool needs { UI, Prefs } {
+    match scope {
+        .Windows => if load_app_shortcut() is .Some(app) { !is_taken(app, shortcut, load_back(shortcut)) } else { true }
+        .App => {
+            let windows = load_shortcut(.Windows)
+            !is_taken(shortcut, windows, load_back(windows))
+        }
+    }
+}
+
+priv fn record_shortcut(settings: SettingsWindow, scope: Scope) needs { UI, Form, Prefs, Access, Menu, Keys, Typing } {
+    let recorder = match scope { .Windows => settings.recorder, .App => settings.app_recorder }
+    Menu.title(recorder, text(c"Type shortcut…"))
     UI.text(settings.note, text(c"Hold ⌘, ⌥ or ⌃ and press a key. Press Escape to cancel."))
     while true {
         let .Some(event) = type_key(settings) else { return }
         match read_shortcut(event) {
             .Accepted(shortcut) => {
-                save_shortcut(shortcut)
-                return
+                if is_free(scope, shortcut) {
+                    save_shortcut(scope, shortcut)
+                    return
+                }
+                UI.text(settings.note, text(c"Another BloodTab shortcut uses these keys."))
             }
             .Rejected(reason) => UI.text(settings.note, text(reason))
         }
@@ -187,13 +245,18 @@ priv fn record_shortcut(settings: SettingsWindow) needs { UI, Form, Prefs, Acces
 }
 
 priv fn record_back(settings: SettingsWindow) needs { UI, Form, Prefs, Access, Menu, Keys, Typing } {
-    let shortcut = load_shortcut()
+    let shortcut = load_shortcut(.Windows)
+    let app = load_app_shortcut()
     Menu.title(settings.back_recorder, text(c"Type key…"))
     UI.text(settings.note, text(c"Press a key, with or without ⇧. Press Escape to cancel."))
     while true {
         let .Some(event) = type_key(settings) else { return }
         match read_back(event, shortcut) {
             .Accepted(back) => {
+                if app is .Some(taken) && is_taken(taken, shortcut, back) {
+                    UI.text(settings.note, text(c"Another BloodTab shortcut uses these keys."))
+                    continue
+                }
                 save_back(back)
                 return
             }

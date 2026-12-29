@@ -178,6 +178,7 @@ priv struct SettingsWindow {
     login: Ref
     general_note: Ref
     recorder: Ref
+    app_recorder: Ref
     back_recorder: Ref
     note: Ref
 }
@@ -388,14 +389,15 @@ priv fn general_pane(app: Ref) -> (Ref, Ref, Ref) needs { UI, Form, Menu, Update
     (sheet.root, login, pane_note(sheet))
 }
 
-priv fn shortcut_pane(app: Ref) -> (Ref, Ref, Ref, Ref) needs { UI, Form, Menu } {
+priv fn shortcut_pane(app: Ref) -> (Ref, Ref, Ref, Ref, Ref) needs { UI, Form, Menu } {
     let sheet = new_sheet(420.0)
-    card(mut sheet, Card { title: c"Window switcher", rows: 2 })
+    card(mut sheet, Card { title: c"Window switcher", rows: 3 })
     let recorder = recorder_row(mut sheet, app, RecorderRow { title: c"Switch windows", description: c"Switch windows shortcut", code: 1 })
+    let app_recorder = recorder_row(mut sheet, app, RecorderRow { title: c"Switch in active app", description: c"Switch in active app shortcut", code: 16 })
     let back_recorder = recorder_row(mut sheet, app, RecorderRow { title: c"Go back", description: c"Go back shortcut", code: 2 })
     let note = pane_note(sheet)
     Menu.title(action_button(sheet, input_action(app, 3), sheet.y - 66.0), text(c"Reset to Defaults"))
-    (sheet.root, recorder, back_recorder, note)
+    (sheet.root, recorder, app_recorder, back_recorder, note)
 }
 
 priv fn pane_icon(pane: Pane) -> Ref needs { UI, Form, Capture, Menu } {
@@ -492,7 +494,7 @@ priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Menu,
     UI.position(tabs, Rect { x: 200.0, y: 0.0, width: 500.0, height: 420.0 })
     UI.add(root, tabs)
     let (general, login, general_note) = general_pane(app)
-    let (shortcuts, recorder, back_recorder, note) = shortcut_pane(app)
+    let (shortcuts, recorder, app_recorder, back_recorder, note) = shortcut_pane(app)
     let views = [general, shortcuts, appearance_pane(app)]
     for view in views {
         let tab = UI.create(Form.tab_class())
@@ -501,14 +503,15 @@ priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Menu,
     }
     Form.bind(tabs, text(c"selectedIndex"), list, text(c"selectionIndex"), .None)
     Form.center(window)
-    let settings = SettingsWindow { window, login, general_note, recorder, back_recorder, note }
+    let settings = SettingsWindow { window, login, general_note, recorder, app_recorder, back_recorder, note }
     show_shortcuts(settings)
     settings
 }
 
 priv fn show_shortcuts(settings: SettingsWindow) needs { UI, Form, Prefs, Menu, Typing } {
-    let shortcut = load_shortcut()
+    let shortcut = load_shortcut(.Windows)
     Menu.title(settings.recorder, shortcut.label)
+    Menu.title(settings.app_recorder, if load_app_shortcut() is .Some(app) { app.label } else { text(c"Not set") })
     Menu.title(settings.back_recorder, back_label(shortcut, load_back(shortcut)))
     UI.text(settings.note, text(c"Hold the shortcut to show the grid. Go back selects the previous item."))
 }

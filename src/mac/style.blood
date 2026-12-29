@@ -63,6 +63,9 @@ priv enum Setting {
     ShortcutKey
     ShortcutModifiers
     ShortcutLabel
+    AppShortcutKey
+    AppShortcutModifiers
+    AppShortcutLabel
     BackKey
     BackShift
     BackName
@@ -88,6 +91,9 @@ priv fn setting_key(setting: Setting) -> Ref needs { UI } {
         .ShortcutKey => c"shortcutKey"
         .ShortcutModifiers => c"shortcutModifiers"
         .ShortcutLabel => c"shortcutLabel"
+        .AppShortcutKey => c"appShortcutKey"
+        .AppShortcutModifiers => c"appShortcutModifiers"
+        .AppShortcutLabel => c"appShortcutLabel"
         .BackKey => c"backKey"
         .BackShift => c"backShift"
         .BackName => c"backName"

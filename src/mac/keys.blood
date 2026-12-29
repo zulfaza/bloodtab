@@ -21,10 +21,10 @@ priv extern service Keys {
 }
 
 @derive(Copy)
-priv enum Recorder { Switch, Back }
+priv enum Recorder { Shortcut(Scope), Back }
 
 @derive(Copy)
-priv enum Input { Forward, Backward, Up, Down, Select, Click, Cancel, Settings, Record(Recorder), ResetShortcuts, ResetStyle, ChangeLogin, CheckUpdates, TapClosed, Other }
+priv enum Input { Forward, Backward, AppForward, AppBackward, Up, Down, Select, Click, Cancel, Settings, Record(Recorder), ResetShortcuts, ResetStyle, ChangeLogin, CheckUpdates, TapClosed, Other }
 
 @derive(Copy)
 priv enum Wait { Forever, Seconds(f64) }
@@ -42,7 +42,7 @@ priv fn receive(wait: Wait) -> Input needs { Keys, UI } {
     if Keys.event_type(event) == 15 {
         return match Keys.event_data(event) {
             0 => .Settings
-            1 => .Record(.Switch)
+            1 => .Record(.Shortcut(.Windows))
             2 => .Record(.Back)
             3 => .ResetShortcuts
             4 => .ResetStyle
@@ -55,6 +55,9 @@ priv fn receive(wait: Wait) -> Input needs { Keys, UI } {
             11 => .Up
             12 => .Down
             13 => .Select
+            14 => .AppForward
+            15 => .AppBackward
+            16 => .Record(.Shortcut(.App))
             _ => .Other
         }
     }
@@ -69,8 +72,8 @@ priv fn move_selection(selected: u64, input: Input, grid: Grid) -> Option<u64> {
     let Grid { count, columns } = grid
     let rows = (count + columns - 1) / columns
     let step: u64 = match input {
-        .Forward => return .Some((selected + 1) % count)
-        .Backward => return .Some((selected + count - 1) % count)
+        .Forward | .AppForward => return .Some((selected + 1) % count)
+        .Backward | .AppBackward => return .Some((selected + count - 1) % count)
         .Down => 1
         .Up => rows - 1
         _ => return .None
@@ -129,14 +132,15 @@ priv fn choose(panel: Panel, list: Vec<Choice>, start: Start) -> Option<u64> nee
 }
 
 priv fn cycle(mut panel: Panel, keymap: u64, initial: Input) needs { Menu, Mac, UI, Prefs, Access, Keys, Capture, objc.BlockSys, std.sys.Stdio } {
-    let list = choices(snapshot())
+    let shortcuts = load_shortcuts()
+    let in_app = initial is .AppForward || initial is .AppBackward
+    let active = if in_app { shortcuts.app ?? shortcuts.windows } else { shortcuts.windows }
+    let list = if in_app { app_choices(snapshot()) } else { choices(snapshot()) }
     if list.len() < 2 { return }
-    let selected = if initial is .Backward { list.len() - 1 } else { 1 }
-    let shortcut = load_shortcut()
-    let held = shortcut.held
-    let bindings = shortcut_bindings(shortcut, load_back(shortcut))
-    store_keymap(keymap, .Grid(bindings))
-    defer store_keymap(keymap, .Switch(bindings))
+    let selected = if initial is .Backward || initial is .AppBackward { list.len() - 1 } else { 1 }
+    let held = active.forward.modifiers.to_u64()
+    store_keymap(keymap, .Grid { active, shortcuts })
+    defer store_keymap(keymap, .Switch(shortcuts))
     let grid = Grid { count: list.len(), columns: panel.style.columns }
     let accepted = false
     let opened = std.perf.now_ns()
@@ -158,9 +162,8 @@ priv fn cycle(mut panel: Panel, keymap: u64, initial: Input) needs { Menu, Mac, 
 }
 
 priv fn apply_shortcut(status: Ref, keymap: u64) needs { Menu, UI, Prefs, Form, Mac } {
-    let shortcut = load_shortcut()
-    store_keymap(keymap, .Switch(shortcut_bindings(shortcut, load_back(shortcut))))
-    if Mac.trusted() { Menu.title(status, Form.append(text(c"BloodTab — "), shortcut.label)) }
+    store_keymap(keymap, .Switch(load_shortcuts()))
+    if Mac.trusted() { Menu.title(status, Form.append(text(c"BloodTab — "), load_shortcut(.Windows).label)) }
 }
 
 priv fn start_tap(status: Ref, keymap: u64) -> Tap needs { Menu, Mac, UI, Prefs, Form, Keys, Tapping, Capture, objc.BlockSys, std.sys.Stdio } {
@@ -190,7 +193,7 @@ priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Login, Updates, Access, 
         let wait: Wait = if update is .Some(_) { .Seconds(0.25) } else if tap is .Closed { .Seconds(1.0) } else { .Forever }
         let input = receive(wait)
         match input {
-            .Forward | .Backward => cycle(mut panel, keymap, input)
+            .Forward | .Backward | .AppForward | .AppBackward => cycle(mut panel, keymap, input)
             .Settings => {
                 show_login(settings)
                 open_settings(settings.window)
@@ -198,7 +201,7 @@ priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Login, Updates, Access, 
             .Record(recorder) => {
                 store_keymap(keymap, .Record)
                 match recorder {
-                    .Switch => record_shortcut(settings)
+                    .Shortcut(scope) => record_shortcut(settings, scope)
                     .Back => record_back(settings)
                 }
                 apply_shortcut(status, keymap)

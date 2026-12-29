@@ -21,13 +21,16 @@ priv extern service Tapping {
 priv enum Tap { Closed, Open }
 
 @derive(Copy, Eq)
-priv struct Combo { code: u32, modifiers: u64 }
+priv struct Combo { code: u32, modifiers: u32 }
 
 @derive(Copy)
 priv struct Bindings { forward: Combo, backward: Combo }
 
 @derive(Copy)
-priv enum Keymap { Off, Switch(Bindings), Grid(Bindings), Record }
+priv struct Shortcuts { windows: Bindings, app: Option<Bindings> }
+
+@derive(Copy)
+priv enum Keymap { Off, Switch(Shortcuts), Grid { active: Bindings, shortcuts: Shortcuts }, Record }
 
 @derive(Copy)
 priv struct Keyboard { keymap: Keymap, taken: Option<u32> }
@@ -39,15 +42,20 @@ priv fn store_keymap(handle: u64, next: Keymap) needs { Mac } {
     while std.hot.try_with_box_mut<Keyboard, ()>(handle, { mut keyboard => keyboard.keymap = next }) is .None { let _ = Mac.pause(10) }
 }
 
-priv fn switch_route(bindings: Bindings, combo: Combo) -> Route {
-    if combo == bindings.forward { return .Post(7) }
-    if combo == bindings.backward { return .Post(8) }
+priv fn switch_route(shortcuts: Shortcuts, combo: Combo) -> Route {
+    if combo == shortcuts.windows.forward { return .Post(7) }
+    if combo == shortcuts.windows.backward { return .Post(8) }
+    let .Some(app) = shortcuts.app else { return .Pass }
+    if combo == app.forward { return .Post(14) }
+    if combo == app.backward { return .Post(15) }
     .Pass
 }
 
-priv fn grid_route(bindings: Bindings, combo: Combo) -> Route {
-    let route = switch_route(bindings, combo)
-    if !(route is .Pass) || (combo.modifiers & 0x1c0000) != bindings.forward.modifiers { return route }
+priv fn grid_route(active: Bindings, shortcuts: Shortcuts, combo: Combo) -> Route {
+    if combo == active.forward { return .Post(7) }
+    if combo == active.backward { return .Post(8) }
+    if !(switch_route(shortcuts, combo) is .Pass) { return .Swallow }
+    if (combo.modifiers & 0x1c0000) != active.forward.modifiers { return .Pass }
     match combo.code {
         36 | 76 => .Post(13)
         53 => .Post(9)
@@ -62,8 +70,8 @@ priv fn grid_route(bindings: Bindings, combo: Combo) -> Route {
 priv fn route_key(mut keyboard: Keyboard, combo: Combo, repeated: bool) -> Route {
     let route: Route = match keyboard.keymap {
         .Off => .Pass
-        .Switch(bindings) => if repeated { .Pass } else { switch_route(bindings, combo) }
-        .Grid(bindings) => grid_route(bindings, combo)
+        .Switch(shortcuts) => if repeated { .Pass } else { switch_route(shortcuts, combo) }
+        .Grid { active, shortcuts } => grid_route(active, shortcuts, combo)
         .Record => .Record
     }
     if !(route is .Pass) {
@@ -91,7 +99,7 @@ priv fn key_event(_proxy: u64, kind: u32, event: Option<Ref>, keymap: u64) -> Op
     let .Some(key) = event else { return .None }
     let pool = UI.pool()
     defer UI.drain(pool)
-    let combo = Combo { code: Tapping.field(key, 9).to_u32(), modifiers: Tapping.flags(key) & 0x1e0000 }
+    let combo = Combo { code: Tapping.field(key, 9).to_u32(), modifiers: (Tapping.flags(key) & 0x1e0000).to_u32() }
     let message: Option<Ref> = match route_event(keymap, combo, Tapping.field(key, 8) != 0) {
         .Pass => return event
         .Swallow => return .None

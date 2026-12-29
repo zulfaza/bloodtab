@@ -10,13 +10,14 @@ If you select **Not Now**, quit and reopen BloodTab to see the prompt again.
 
 Click the drops icon in the menu bar to check the status, open **Settings…** or select **Quit BloodTab**. To start BloodTab at login, select **Settings… → General → Launch at login**.
 
-The table shows the default shortcut. You can change it in Settings.
+The table shows the default shortcuts. You can change them in Settings.
 
 | Keys | Action |
 | --- | --- |
 | Tap Option-Tab | Switch to the previous window. |
 | Hold Option and press Tab | Start to load the grid after 40 ms. Press Tab again to select the next window. Hold Tab to continue through the windows. |
 | Shift-Option-Tab | Select the previous item. |
+| Option-` | Switch between the windows of the active app. Hold Option to show the grid. Add Shift to go back. |
 | Left or Right Arrow while you hold Option | Select the previous or next item. |
 | Up or Down Arrow while you hold Option | Select the item in the row above or below. |
 | Return while you hold Option | Bring the selected window to the front immediately. |
@@ -33,14 +34,16 @@ Click the drops icon → **Settings…** to change the shortcut and the grid. Bl
 | Section | Controls |
 | --- | --- |
 | General | Launch at login, check for updates, quit |
-| Shortcuts | Shortcut that switches windows, key that goes back |
+| Shortcuts | Shortcut that switches windows, shortcut that switches in the active app, key that goes back |
 | Appearance | Background, theme, preview size, grid, tiles, selection, tile labels |
 
-To change the shortcut, click it and press the new keys. Use Command, Option or Control with one key. You cannot include Shift. You can use Command-Tab. BloodTab then replaces the macOS app switcher while it runs. BloodTab gets the keys before other apps, so do not use a shortcut that you need in another app.
+To change a shortcut, click it and press the new keys. Use Command, Option or Control with one key. You cannot include Shift. You can use Command-Tab. BloodTab then replaces the macOS app switcher while it runs. BloodTab gets the keys before other apps, so do not use a shortcut that you need in another app.
 
 macOS hides the keys from BloodTab while you type in a password field. The shortcut does not work there, and Command-Tab opens the macOS app switcher.
 
-To change the key that goes back, click **Go back** and press a key, with or without Shift. BloodTab uses it together with the modifier keys of the main shortcut. The default is Shift with the main shortcut. To restore it, press Shift and the main key.
+To change the key that goes back, click **Go back** and press a key, with or without Shift. BloodTab uses it together with the modifier keys of each shortcut. The default is Shift with the shortcut. To restore it, press Shift and the main key.
+
+Two shortcuts cannot use the same keys. If your saved keys already use Option-`, **Switch in active app** shows **Not set** until you record a different shortcut. This shortcut does nothing if the active app has fewer than two visible windows on the current desktop.
 
 **Check for Updates** compares the app version with the latest [GitHub release](https://github.com/zulfaza/bloodtab/releases). If there is a newer version, it opens the release page. BloodTab does not check automatically.
 

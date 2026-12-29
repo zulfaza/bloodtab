@@ -13,6 +13,8 @@ priv extern service Mac {
     fn policy(app: Ref) -> i64
     @objc("runningApplications")
     fn apps(workspace: Ref) -> Ref
+    @objc("frontmostApplication")
+    fn active(workspace: Ref) -> Option<Ref>
     @objc("processIdentifier")
     fn pid(app: Ref) -> i32
     @objc("bundleURL")
@@ -57,6 +59,16 @@ priv fn choices(windows: Vec<Window>) -> Vec<Choice> needs { Menu, Mac } {
             if window.pid == pid { break true }
         } else { false }
         if !visible { list.push(.Application(app)) }
+    }
+    list
+}
+
+priv fn app_choices(windows: Vec<Window>) -> Vec<Choice> needs { Menu, Mac } {
+    let list = Vec<Choice>.new()
+    let .Some(app) = Mac.active(Menu.workspace(Menu.workspace_class())) else { return list }
+    let pid = Mac.pid(app)
+    for window in windows {
+        if window.pid == pid { list.push(.Visible(window)) }
     }
     list
 }

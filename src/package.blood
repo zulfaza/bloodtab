@@ -139,6 +139,7 @@ Package {
             "finishLaunching"
             "flush"
             "frame"
+            "frontmostApplication"
             "getShareableContentExcludingDesktopWindows:onScreenWindowsOnly:completionHandler:"
             "hasPrefix:"
             "icon"
