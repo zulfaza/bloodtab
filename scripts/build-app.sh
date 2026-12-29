@@ -1,9 +1,17 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-identity=$(git config --local --get bloodtab.signingIdentity || true)
-if ! printf '%s\n' "$identity" | grep -Eq '^[[:xdigit:]]{40}$'; then
-    echo "Set bloodtab.signingIdentity to your personal certificate fingerprint. See README.md." >&2
+if [ "$#" -eq 0 ]; then
+    identity=$(git config --local --get bloodtab.signingIdentity || true)
+    if ! printf '%s\n' "$identity" | grep -Eq '^[[:xdigit:]]{40}$'; then
+        echo "Set bloodtab.signingIdentity to your personal certificate fingerprint. See README.md." >&2
+        exit 1
+    fi
+elif [ "$#" -eq 2 ] && [ "$1" = --release ] && printf '%s\n' "$2" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+    identity=-
+    version=${2#v}
+else
+    echo "Usage: $0 [--release vMAJOR.MINOR.PATCH]" >&2
     exit 1
 fi
 app=build/BloodTab.app
@@ -11,6 +19,10 @@ icons=build/BloodTab.iconset
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$icons"
 plutil -lint src/mac/Info.plist
 cp src/mac/Info.plist "$app/Contents/Info.plist"
+if [ "$identity" = - ]; then
+    plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"
+    plutil -replace CFBundleVersion -string "$version" "$app/Contents/Info.plist"
+fi
 blood build bloodtab.main --release -o "$app/Contents/MacOS/BloodTab"
 sips -s format png assets/icons/BloodTab.svg --out build/BloodTab.png >/dev/null
 for size in 16 32 128 256 512; do
