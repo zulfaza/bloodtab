@@ -223,9 +223,15 @@ priv fn cycle(mut panel: Panel, keymap: u64, initial: Input) needs { Menu, Mac, 
     if !select_choice(target) { std.sys.Stdio.eprintln("Cannot focus this window.") }
 }
 
-priv fn apply_shortcut(status: Ref, keymap: u64) needs { Menu, UI, Prefs, Form, Mac } {
+priv fn show_status(status: Ref) needs { Menu, UI, Prefs, Form, Mac, Capture } {
+    if !Mac.trusted() { return }
+    let detail = if Capture.allowed() { load_shortcut(.Windows).label } else { text(c"Allow previews in Settings") }
+    Menu.title(status, Form.append(text(c"BloodTab — "), detail))
+}
+
+priv fn apply_shortcut(status: Ref, keymap: u64) needs { Menu, UI, Prefs, Form, Mac, Capture } {
     store_keymap(keymap, .Switch(load_shortcuts()))
-    if Mac.trusted() { Menu.title(status, Form.append(text(c"BloodTab — "), load_shortcut(.Windows).label)) }
+    show_status(status)
 }
 
 priv fn start_tap(status: Ref, keymap: u64) -> Tap needs { Menu, Mac, UI, Prefs, Form, Keys, Tapping, Capture, objc.BlockSys, std.sys.Stdio } {
@@ -235,7 +241,7 @@ priv fn start_tap(status: Ref, keymap: u64) -> Tap needs { Menu, Mac, UI, Prefs,
     .Open
 }
 
-priv fn run() -> u8 needs { Permits, Menu, Mac, UI, Prefs, Form, Matching, Login, Updates, Install, Access, Apps, Keys, Tapping, Typing, Watching, Caps, Picker, Capture, objc.BlockSys, std.sys.Stdio } {
+priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Matching, Login, Updates, Install, Access, Apps, Keys, Tapping, Typing, Watching, Caps, Picker, Capture, objc.BlockSys, std.sys.Stdio } {
     let app = UI.shared(UI.application())
     let _ = UI.policy(app, 1)
     UI.launch(app)
@@ -255,7 +261,10 @@ priv fn run() -> u8 needs { Permits, Menu, Mac, UI, Prefs, Form, Matching, Login
         if update is .Restarting { return 0 }
         let wait: Wait = if update is .Checking(_) { .Seconds(0.25) } else if tap is .Closed || Watching.is_visible(settings.window) { .Seconds(1.0) } else { .Forever }
         let input = receive(wait)
-        if Watching.is_visible(settings.window) { show_permissions(settings.permissions) }
+        if Watching.is_visible(settings.window) {
+            show_permissions(settings.permissions)
+            show_status(status)
+        }
         match input {
             .Forward | .Backward | .AppForward | .AppBackward => cycle(mut panel, keymap, input)
             .Settings => {

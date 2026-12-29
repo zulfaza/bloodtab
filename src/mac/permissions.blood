@@ -1,9 +1,5 @@
 namespace bloodtab
 
-priv extern service Permits {
-    fn request_capture() -> bool = "CGRequestScreenCaptureAccess"
-}
-
 @derive(Copy)
 priv enum Permission { Accessibility, ScreenRecording }
 
@@ -21,8 +17,8 @@ priv fn open_privacy_settings(permission: Permission) needs { Menu, Mac, UI } {
     let _ = Mac.open(Menu.workspace(Menu.workspace_class()), Menu.url(Menu.url_class(), pane))
 }
 
-priv fn change_permission(permission: Permission) needs { Permits, Menu, Mac, UI } {
-    if permission is .ScreenRecording { let _ = Permits.request_capture() }
+priv fn change_permission(permission: Permission) needs { Capture, Menu, Mac, UI } {
+    if permission is .ScreenRecording { let _ = Capture.request_access() }
     open_privacy_settings(permission)
 }
 
@@ -44,7 +40,7 @@ priv fn permission_pane(app: Ref) -> (Ref, PermissionRows) needs { UI, Form, Men
     let accessibility = permission_row(mut sheet, c"Switch windows", input_action(app, 22))
     let recording = permission_row(mut sheet, c"Show previews and titles", input_action(app, 23))
     let note = pane_note(sheet)
-    UI.text(note, text(c"Already on in System Settings? Remove BloodTab, add it again and restart it."))
+    UI.text(note, text(c"Already on in System Settings? Restart BloodTab, or remove it and add it again."))
     (sheet.root, PermissionRows { accessibility, recording, note })
 }
 
