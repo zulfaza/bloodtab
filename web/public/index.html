@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BloodTab: free window switcher for macOS with previews</title>
-<meta name="description" content="BloodTab is a free window switcher for macOS. Hold Option and tap Tab to see the windows on the current desktop, then let go to switch.">
+<meta name="description" content="BloodTab is a free window switcher for macOS. Hold Command and tap Tab to see the windows on the current desktop, then let go to switch.">
 <link rel="canonical" href="https://bloodtab.makarima.dev/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="BloodTab">
 <meta property="og:url" content="https://bloodtab.makarima.dev/">
 <meta property="og:title" content="BloodTab: free window switcher for macOS with previews">
-<meta property="og:description" content="Hold Option and tap Tab to see the windows on the current desktop. Let go to switch.">
+<meta property="og:description" content="Hold Command and tap Tab to see the windows on the current desktop. Let go to switch.">
 <meta property="og:image" content="https://bloodtab.makarima.dev/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Hold Option, tap Tab, let go. The BloodTab grid shows seven windows and one app with no windows.">
+<meta property="og:image:alt" content="Hold Command, tap Tab, let go. The BloodTab grid shows seven windows and one app with no windows.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0a0a0a">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
@@ -227,7 +227,7 @@ footer a { color: inherit; text-decoration: underline; text-underline-offset: .3
   <header class="hero" id="demo">
     <nav class="corner" aria-label="Main"><a href="#measured">benchmark</a><a href="#install">install</a><a href="https://github.com/zulfaza/bloodtab">github</a></nav>
     <div class="lockup"><svg viewBox="-94 -78 188 168" aria-hidden="true"><path d="M-5-75Q0-82 5-75C23-49 63-6 63 25A63 63 0 0 1-63 25C-63-6-23-49-5-75Z" transform="translate(-34 6) scale(.92)" fill="#5c5955"/><path d="M-5-75Q0-82 5-75C23-49 63-6 63 25A63 63 0 0 1-63 25C-63-6-23-49-5-75Z" transform="translate(-3 3) scale(.96)" fill="#e2ded6" stroke="#0a0a0a" stroke-width="7"/><path d="M-5-75Q0-82 5-75C23-49 63-6 63 25A63 63 0 0 1-63 25C-63-6-23-49-5-75Z" transform="translate(30 0)" fill="currentColor" stroke="#0a0a0a" stroke-width="7"/></svg><span>BLOODTAB</span></div>
-    <h1>a window switcher for macOS.<br>hold <button class="stamp" id="key-option" aria-pressed="false">option</button>, tap <button class="stamp" id="key-tab">tab</button>, let go.</h1>
+    <h1>a window switcher for macOS.<br>hold <button class="stamp" id="key-command" aria-pressed="false">command</button>, tap <button class="stamp" id="key-tab">tab</button>, let go.</h1>
     <p class="lead">the macOS switcher shows apps. BloodTab shows windows, with minimized and hidden ones, and brings the one you pick to the front.</p>
     <p class="note"><b>not notarized.</b> macOS can block the first launch, and BloodTab needs two permissions. <a href="#install">how to install it</a></p>
     <div class="get">
@@ -236,7 +236,7 @@ footer a { color: inherit; text-decoration: underline; text-underline-offset: .3
     </div>
 
     <p id="status" role="status">hold A and tap S, or click TAB above.</p>
-    <p class="caption">here, <strong>A</strong> is Option and <strong>S</strong> is Tab, because your own window switcher gets the real keys first.</p>
+    <p class="caption">here, <strong>A</strong> is Command and <strong>S</strong> is Tab, because your own window switcher gets the real keys first.</p>
     <div class="screen">
       <div class="desktop" id="desktop">
         <img class="wallpaper" src="/drops.png" alt="" width="1440" height="700">
@@ -255,7 +255,7 @@ footer a { color: inherit; text-decoration: underline; text-underline-offset: .3
   </header>
 
   <section class="band">
-    <div class="rail"><h2>Keep holding</h2><p>when the grid is open, keep holding Option and use these keys. on this page, hold A or click them.</p></div>
+    <div class="rail"><h2>Keep holding</h2><p>when the grid is open, keep holding Command and use these keys. on this page, hold A or click them.</p></div>
     <div class="keys" role="group" aria-label="Keys that work while the grid is open">
       <button data-code="KeyW"><kbd>W</kbd>close the window</button>
       <button data-code="KeyM"><kbd>M</kbd>minimize the window</button>
@@ -269,7 +269,7 @@ footer a { color: inherit; text-decoration: underline; text-underline-offset: .3
   </section>
 
   <section class="band">
-    <div class="rail"><h2>One app only</h2><p>hold <strong>Option</strong> and tap <strong>`</strong> to see only the windows of the app in front. it needs two or more windows.</p><p>you can record other keys in Settings. with Command-Tab, BloodTab replaces the macOS app switcher while it runs.</p></div>
+    <div class="rail"><h2>One app only</h2><p>hold <strong>Command</strong> and tap <strong>`</strong> to see only the windows of the app in front. it needs two or more windows.</p><p>BloodTab replaces the macOS app switcher while it runs. you can record other keys in Settings.</p></div>
     <div>
       <p class="caption">Harbor has two windows open.</p>
       <div class="frame drops" style="--w:880"><div id="same-app" class="still" role="img" aria-label="A grid with two windows of one browser. The second window is selected."></div></div>
@@ -472,7 +472,7 @@ const layer = find("#windows");
 const dock = find("#dock");
 const switcher = find("#switcher");
 const status = find("#status");
-const optionKey = find("#key-option");
+const commandKey = find("#key-command");
 const tabKey = find("#key-tab");
 const narrow = matchMedia("(max-width: 700px)");
 
@@ -482,7 +482,7 @@ const fresh = () => ({
   running: ["Bracket", "Harbor", "Quill", "Post", "Conch", "Reel", "Daybook"],
 });
 let state = fresh();
-let held = "none"; // "none", "click", or the key that is down: "Alt" or "KeyA"
+let held = "none"; // "none", "click", or "KeyA" while that key is down
 let grid = { kind: "closed" };
 
 const light = (action, x, w, mark) => `<i class="light" data-action="${action}" style="left:${((x - 10) / w) * 100}%;width:${(20 / w) * 100}%"><svg viewBox="0 0 20 20"><path d="${mark}"/></svg></i>`;
@@ -522,8 +522,8 @@ function draw(message) {
   }
   find("#front-app").textContent = state.order.length ? windows[state.order[0]].app : "Desktop";
   for (const button of dock.children) button.classList.toggle("running", state.running.includes(button.dataset.app));
-  optionKey.classList.toggle("down", held !== "none");
-  optionKey.setAttribute("aria-pressed", String(held !== "none"));
+  commandKey.classList.toggle("down", held !== "none");
+  commandKey.setAttribute("aria-pressed", String(held !== "none"));
   for (const button of document.querySelectorAll(".keys button")) button.disabled = grid.kind === "closed";
 
   if (grid.kind === "closed") {
@@ -537,7 +537,7 @@ function draw(message) {
   const focused = switcher.contains(document.activeElement);
   switcher.innerHTML = `<div class="panel" style="--cols:${Math.min(columns, list.length)}">${list.slice(page, page + columns * 2).map((item, i) => tile(item, page + i === grid.selected, "button", page + i)).join("")}</div>`;
   if (focused) switcher.querySelector(".on").focus();
-  const release = { Alt: "let go of Option", KeyA: "let go of A" }[held] ?? "click OPTION or a tile";
+  const release = held === "KeyA" ? "let go of A" : "click COMMAND or a tile";
   status.textContent = `${release} to switch to ${itemName(list[grid.selected])}.`;
 }
 
@@ -634,11 +634,11 @@ const stopIntro = () => { intro.forEach(clearTimeout); intro = []; };
 let inView = true;
 new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; }).observe(desktop);
 
-const keyIsHeld = () => held === "Alt" || held === "KeyA";
+const keyIsHeld = () => held === "KeyA";
 const demoHasFocus = () => document.activeElement?.closest("#demo, .keys") != null;
 addEventListener("keydown", (event) => {
-  if (!inView || event.metaKey || event.ctrlKey) return;
-  if (event.code === "KeyA" && !event.altKey) {
+  if (!inView || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (event.code === "KeyA") {
     event.preventDefault();
     if (event.repeat) return;
     stopIntro();
@@ -646,32 +646,30 @@ addEventListener("keydown", (event) => {
     draw();
     return;
   }
-  if ((event.code === "Tab" && event.altKey) || (event.code === "KeyS" && held === "KeyA")) {
+  if (event.code === "KeyS" && keyIsHeld()) {
     event.preventDefault();
     stopIntro();
-    held = event.altKey ? "Alt" : "KeyA";
     tapTab(event.shiftKey ? -1 : 1);
     return;
   }
-  const typed = keyIsHeld() || (!event.altKey && event.code !== "Enter" && demoHasFocus());
+  const typed = keyIsHeld() || (event.code !== "Enter" && demoHasFocus());
   if (typed && press(event.code)) {
     event.preventDefault();
     stopIntro();
   }
 });
 addEventListener("keyup", (event) => {
-  if ((held === "Alt" && event.key === "Alt") || (held === "KeyA" && event.code === "KeyA")) letGo();
+  if (keyIsHeld() && event.code === "KeyA") letGo();
 });
 addEventListener("blur", () => { if (keyIsHeld()) close(); });
 
-optionKey.addEventListener("click", () => {
+commandKey.addEventListener("click", () => {
   stopIntro();
   if (held === "none") { held = "click"; draw(); } else letGo();
 });
-tabKey.addEventListener("click", (event) => {
+tabKey.addEventListener("click", () => {
   stopIntro();
-  if (event.altKey) held = "Alt";
-  else if (held === "none") held = "click";
+  if (held === "none") held = "click";
   tabKey.focus({ preventScroll: true });
   tapTab(1);
 });
