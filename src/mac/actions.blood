@@ -1,0 +1,130 @@
+namespace bloodtab
+
+priv extern service Apps {
+    @objc("terminate")
+    fn quit(app: Ref) -> bool
+    @objc("bundleIdentifier")
+    fn identifier(app: Ref) -> Option<Ref>
+}
+
+@derive(Copy)
+priv enum Action { Close, Minimize, Hide, Quit }
+
+priv fn read_action(code: u32) -> Option<Action> needs { Tapping, Menu, Mac, UI, Typing, Updates } {
+    let press = Tapping.keyboard(0, code.to_u16(), true)
+    defer Mac.release(press)
+    let .Some(event) = Tapping.wrap(Menu.event_class(), press) else { return .None }
+    let .Some(typed) = Typing.characters(event, 0x100000) else { return .None }
+    let letter = Typing.uppercase(typed)
+    if Updates.equals(letter, text(c"W")) { return .Some(.Close) }
+    if Updates.equals(letter, text(c"M")) { return .Some(.Minimize) }
+    if Updates.equals(letter, text(c"H")) { return .Some(.Hide) }
+    if Updates.equals(letter, text(c"Q")) { return .Some(.Quit) }
+    .None
+}
+
+priv fn close_window(target: Window) -> bool needs { Mac, Access } {
+    let app = Access.app(target.pid)
+    defer Mac.release(app)
+    let .Some(window) = find_window(app, target.id, 1.0) else { return false }
+    defer Mac.release(window)
+    let name = key(c"AXCloseButton")
+    defer Mac.release(name)
+    let ptr: u64 = 0
+    if Access.attribute(window, name, mut ptr) != 0 { return false }
+    let button = Ref { raw: ptr }
+    defer Mac.release(button)
+    let press = key(c"AXPress")
+    defer Mac.release(press)
+    Access.action(button, press) == 0
+}
+
+priv fn minimize_window(target: Window) -> bool needs { Mac, Access } {
+    let app = Access.app(target.pid)
+    defer Mac.release(app)
+    let .Some(window) = find_window(app, target.id, 1.0) else { return false }
+    defer Mac.release(window)
+    let name = key(c"AXMinimized")
+    defer Mac.release(name)
+    Access.set(window, name, Access.boolean(Access.number_class(), true)) == 0
+}
+
+priv fn hide_app(pid: i32) -> bool needs { Mac, Access } {
+    let app = Access.app(pid)
+    defer Mac.release(app)
+    let name = key(c"AXHidden")
+    defer Mac.release(name)
+    let _ = Access.timeout(app, 1.0)
+    Access.set(app, name, Access.boolean(Access.number_class(), true)) == 0
+}
+
+priv fn quit_app(app: Ref) -> bool needs { Apps, UI, Updates } {
+    if Apps.identifier(app) is .Some(name) && Updates.equals(name, text(c"com.apple.finder")) { return false }
+    Apps.quit(app)
+}
+
+priv fn perform(action: Action, choice: Choice) -> bool needs { Apps, Mac, Access, UI, Updates } {
+    match choice {
+        .Visible(window) => match action {
+            .Close => close_window(window)
+            .Minimize => minimize_window(window)
+            .Hide => hide_app(window.pid)
+            .Quit => quit_app(window.app)
+        }
+        .Application(app) => if action is .Quit { quit_app(app) } else { false }
+    }
+}
+
+priv fn removed_windows(action: Action, choice: Choice, list: Vec<Choice>) -> Vec<u32> {
+    let removed = Vec<u32>.new()
+    let .Visible(target) = choice else { return removed }
+    if action is .Minimize { removed.push(target.id) }
+    if action is .Hide {
+        for item in list {
+            if item is .Visible(window) && window.pid == target.pid { removed.push(window.id) }
+        }
+    }
+    removed
+}
+
+priv fn is_same(a: Choice, b: Choice) -> bool needs { Mac } {
+    match a {
+        .Visible(window) => if b is .Visible(other) { window.id == other.id } else { false }
+        .Application(app) => if b is .Application(other) { Mac.pid(app) == Mac.pid(other) } else { false }
+    }
+}
+
+priv fn contains_choice(list: Vec<Choice>, choice: Choice) -> bool needs { Mac } {
+    for item in list {
+        if is_same(item, choice) { return true }
+    }
+    false
+}
+
+priv fn updated_choices(list: Vec<Choice>, source: Source, removed: Vec<u32>) -> Option<Vec<Choice>> needs { Menu, Mac, UI } {
+    let windows = Vec<Window>.new()
+    for window in snapshot() {
+        let gone = for id in removed {
+            if id == window.id { break true }
+        } else { false }
+        if !gone { windows.push(window) }
+    }
+    let current = list_choices(windows, source)
+    let next = Vec<Choice>.new()
+    for item in list {
+        if contains_choice(current, item) { next.push(item) }
+    }
+    let kept = next.len()
+    for item in current {
+        if !contains_choice(list, item) { next.push(item) }
+    }
+    if kept == list.len() && next.len() == kept { .None } else { .Some(next) }
+}
+
+priv fn updated_selection(list: Vec<Choice>, next: Vec<Choice>, selected: u64) -> u64 needs { Mac } {
+    let index: u64 = 0
+    for i in 0..selected {
+        if contains_choice(next, list[i]) { index += 1 }
+    }
+    if index < next.len() { index } else { next.len() - 1 }
+}

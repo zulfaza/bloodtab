@@ -22,8 +22,14 @@ The table shows the default shortcuts. You can change them in Settings.
 | Up or Down Arrow while you hold Option | Select the item in the row above or below. |
 | Return while you hold Option | Bring the selected window to the front immediately. |
 | Click a tile | Bring that window to the front immediately. |
+| W while you hold Option | Close the selected window. |
+| M while you hold Option | Minimize the selected window. |
+| H while you hold Option | Hide the app of the selected window. |
+| Q while you hold Option | Quit the app of the selected item. This does not apply to Finder. |
 | Release Option | Bring the selected window to the front. |
 | Escape while you hold Option | Cancel the selection. |
+
+W, M, H and Q work after the grid appears. The grid stays open and shows the change. If an app asks to save your work, its window stays in the grid. Select it to answer. While the grid is open, other keys that you press with only the modifier keys of the shortcut do nothing.
 
 BloodTab lists visible windows in front-to-back order. Apps without a visible window appear last. Select one to open the app. Each page shows up to two rows. The default is four tiles per row.
 

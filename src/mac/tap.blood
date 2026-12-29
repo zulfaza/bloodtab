@@ -13,6 +13,7 @@ priv extern service Tapping {
     fn stop(run_loop: Ref) = "CFRunLoopStop"
     fn field(event: Ref, field: u32) -> i64 = "CGEventGetIntegerValueField"
     fn flags(event: Ref) -> u64 = "CGEventGetFlags"
+    fn keyboard(source: u64, code: u16, down: bool) -> Ref = "CGEventCreateKeyboardEvent"
     @objc("eventWithCGEvent:")
     fn wrap(cls: Ref, event: Ref) -> Option<Ref>
 }
@@ -63,7 +64,7 @@ priv fn grid_route(active: Bindings, shortcuts: Shortcuts, combo: Combo) -> Rout
         124 => .Post(7)
         125 => .Post(12)
         126 => .Post(11)
-        _ => .Pass
+        code => if combo.modifiers == active.forward.modifiers { .Post(256 + code.to_i64()) } else { .Pass }
     }
 }
 
@@ -71,7 +72,10 @@ priv fn route_key(mut keyboard: Keyboard, combo: Combo, repeated: bool) -> Route
     let route: Route = match keyboard.keymap {
         .Off => .Pass
         .Switch(shortcuts) => if repeated { .Pass } else { switch_route(shortcuts, combo) }
-        .Grid { active, shortcuts } => grid_route(active, shortcuts, combo)
+        .Grid { active, shortcuts } => {
+            let next = grid_route(active, shortcuts, combo)
+            if repeated && next is .Post(code) && code >= 256 { .Swallow } else { next }
+        }
         .Record => .Record
     }
     if !(route is .Pass) {

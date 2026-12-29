@@ -24,7 +24,7 @@ priv extern service Keys {
 priv enum Recorder { Shortcut(Scope), Back }
 
 @derive(Copy)
-priv enum Input { Forward, Backward, AppForward, AppBackward, Up, Down, Select, Click, Cancel, Settings, Record(Recorder), ResetShortcuts, ResetStyle, ChangeLogin, CheckUpdates, TapClosed, Other }
+priv enum Input { Forward, Backward, AppForward, AppBackward, Up, Down, Select, Letter(u32), Click, Cancel, Settings, Record(Recorder), ResetShortcuts, ResetStyle, ChangeLogin, CheckUpdates, TapClosed, Other }
 
 @derive(Copy)
 priv enum Wait { Forever, Seconds(f64) }
@@ -58,7 +58,7 @@ priv fn receive(wait: Wait) -> Input needs { Keys, UI } {
             14 => .AppForward
             15 => .AppBackward
             16 => .Record(.Shortcut(.App))
-            _ => .Other
+            code => if code >= 256 { .Letter((code - 256).to_u32()) } else { .Other }
         }
     }
     Keys.send(UI.shared(UI.application()), event)
@@ -83,14 +83,22 @@ priv fn move_selection(selected: u64, input: Input, grid: Grid) -> Option<u64> {
 }
 
 @derive(Copy)
-priv struct Start { selected: u64, held: u64 }
+priv struct Start { selected: u64, held: u64, source: Source }
 
 priv fn is_held(modifiers: u64) -> bool needs { Keys } { (Keys.flags(0) & modifiers) == modifiers }
 
-priv fn choose(panel: Panel, list: Vec<Choice>, start: Start) -> Option<u64> needs { UI, Capture, objc.BlockSys, Mac, Keys, Access } {
+priv fn choose(panel: Panel, move list: Vec<Choice>, start: Start) -> Option<Choice> needs { UI, Capture, objc.BlockSys, Mac, Keys, Access, Apps, Menu, Tapping, Typing, Updates, std.sys.Stdio } {
     let selected = start.selected
-    let grid = Grid { count: list.len(), columns: panel.style.columns }
+    let removed = Vec<u32>.new()
+    let acted = false
+    let checked: u64 = 0
     while is_held(start.held) {
+        if acted && updated_choices(list, start.source, removed) is .Some(next) {
+            if next.len() == 0 { return .None }
+            selected = updated_selection(list, next, selected)
+            list = next
+        }
+        let grid = Grid { count: list.len(), columns: panel.style.columns }
         let started = std.perf.now_ns()
         let page = start_page(panel, list, selected)
         defer Capture.release(page.cache)
@@ -118,24 +126,41 @@ priv fn choose(panel: Panel, list: Vec<Choice>, start: Start) -> Option<u64> nee
                     }
                 }
             }
+            if acted && std.perf.now_ns() - checked >= 100000000 {
+                checked = std.perf.now_ns()
+                if updated_choices(list, start.source, removed) is .Some(_) { break }
+            }
             let input = receive(.Seconds(0.005))
             if input is .Cancel { return .None }
-            if input is .Select { return .Some(selected) }
-            if input is .Click && pointer is .Some(_) && hovered_tile(panel, UI.pointer(panel.window)) is .Some(i) { return .Some(page.first + i) }
+            if input is .Select { return .Some(list[selected]) }
+            if input is .Letter(code) && pointer is .Some(_) && read_action(code) is .Some(action) {
+                if !perform(action, list[selected]) {
+                    std.sys.Stdio.eprintln("Cannot change this item.")
+                    continue
+                }
+                for id in removed_windows(action, list[selected], list) { removed.push(id) }
+                acted = true
+                checked = 0
+            }
+            if input is .Click && pointer is .Some(_) && hovered_tile(panel, UI.pointer(panel.window)) is .Some(i) { return .Some(list[page.first + i]) }
             let .Some(next) = move_selection(selected, input, grid) else { continue }
             selected = next
             if selected < page.first || selected >= page.first + page_size(panel.style) { break }
             highlight(panel, selected)
         }
     }
-    .Some(selected)
+    .Some(list[selected])
 }
 
-priv fn cycle(mut panel: Panel, keymap: u64, initial: Input) needs { Menu, Mac, UI, Prefs, Access, Keys, Capture, objc.BlockSys, std.sys.Stdio } {
+priv fn cycle(mut panel: Panel, keymap: u64, initial: Input) needs { Menu, Mac, UI, Prefs, Access, Apps, Keys, Tapping, Typing, Updates, Capture, objc.BlockSys, std.sys.Stdio } {
     let shortcuts = load_shortcuts()
     let in_app = initial is .AppForward || initial is .AppBackward
     let active = if in_app { shortcuts.app ?? shortcuts.windows } else { shortcuts.windows }
-    let list = if in_app { app_choices(snapshot()) } else { choices(snapshot()) }
+    let source: Source = if in_app {
+        let .Some(app) = Mac.active(Menu.workspace(Menu.workspace_class())) else { return }
+        .App(Mac.pid(app))
+    } else { .AllApps }
+    let list = list_choices(snapshot(), source)
     if list.len() < 2 { return }
     let selected = if initial is .Backward || initial is .AppBackward { list.len() - 1 } else { 1 }
     let held = active.forward.modifiers.to_u64()
@@ -150,15 +175,16 @@ priv fn cycle(mut panel: Panel, keymap: u64, initial: Input) needs { Menu, Mac, 
         accepted = input is .Select
         selected = move_selection(selected, input, grid) ?? selected
     }
+    let target = list[selected]
     if !accepted && is_held(held) {
         apply_style(mut panel, load_style())
-        let choice = choose(panel, list, Start { selected, held })
+        let choice = choose(panel, move list, Start { selected, held, source })
         UI.hide(panel.window, .None)
         for tile in panel.tiles { UI.image(tile.preview, .None) }
-        let .Some(index) = choice else { return }
-        selected = index
+        let .Some(chosen) = choice else { return }
+        target = chosen
     }
-    if !select_choice(list[selected]) { std.sys.Stdio.eprintln("Cannot focus this window.") }
+    if !select_choice(target) { std.sys.Stdio.eprintln("Cannot focus this window.") }
 }
 
 priv fn apply_shortcut(status: Ref, keymap: u64) needs { Menu, UI, Prefs, Form, Mac } {
@@ -173,7 +199,7 @@ priv fn start_tap(status: Ref, keymap: u64) -> Tap needs { Menu, Mac, UI, Prefs,
     .Open
 }
 
-priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Login, Updates, Access, Keys, Tapping, Typing, Capture, objc.BlockSys, std.sys.Stdio } {
+priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Login, Updates, Access, Apps, Keys, Tapping, Typing, Capture, objc.BlockSys, std.sys.Stdio } {
     let app = UI.shared(UI.application())
     let _ = UI.policy(app, 1)
     UI.launch(app)
@@ -221,7 +247,7 @@ priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Login, Updates, Access, 
                 tap = .Closed
                 Menu.title(status, text(c"BloodTab — Permission required"))
             }
-            .Up | .Down | .Select | .Click | .Cancel | .Other => continue
+            .Up | .Down | .Select | .Letter(_) | .Click | .Cancel | .Other => continue
         }
     }
     0

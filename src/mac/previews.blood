@@ -106,7 +106,7 @@ priv fn read_title(cache: Ref, token: Ref, window: Window) needs { Capture, Mac,
         defer Capture.release(token)
         let app = Access.app(pid)
         defer Mac.release(app)
-        if find_window(app, id) is .Some(element) {
+        if find_window(app, id, 0.15) is .Some(element) {
             defer Mac.release(element)
             let title = key(c"AXTitle")
             defer Mac.release(title)

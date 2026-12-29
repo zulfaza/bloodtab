@@ -63,10 +63,12 @@ priv fn choices(windows: Vec<Window>) -> Vec<Choice> needs { Menu, Mac } {
     list
 }
 
-priv fn app_choices(windows: Vec<Window>) -> Vec<Choice> needs { Menu, Mac } {
+@derive(Copy)
+priv enum Source { AllApps, App(i32) }
+
+priv fn list_choices(windows: Vec<Window>, source: Source) -> Vec<Choice> needs { Menu, Mac } {
+    let .App(pid) = source else { return choices(windows) }
     let list = Vec<Choice>.new()
-    let .Some(app) = Mac.active(Menu.workspace(Menu.workspace_class())) else { return list }
-    let pid = Mac.pid(app)
     for window in windows {
         if window.pid == pid { list.push(.Visible(window)) }
     }
@@ -127,8 +129,8 @@ priv extern service Access {
     fn boolean(cls: Ref, value: bool) -> Ref
 }
 
-priv fn find_window(app: Ref, id: u32) -> Option<Ref> needs { Mac, Access } {
-    let _ = Access.timeout(app, 0.15)
+priv fn find_window(app: Ref, id: u32, timeout: f32) -> Option<Ref> needs { Mac, Access } {
+    let _ = Access.timeout(app, timeout)
     let windows = key(c"AXWindows")
     defer Mac.release(windows)
     let ptr: u64 = 0
@@ -147,7 +149,7 @@ priv fn find_window(app: Ref, id: u32) -> Option<Ref> needs { Mac, Access } {
 priv fn focus(target: Window) -> bool needs { Mac, Access } {
     let app = Access.app(target.pid)
     defer Mac.release(app)
-    let .Some(window) = find_window(app, target.id) else { return false }
+    let .Some(window) = find_window(app, target.id, 1.0) else { return false }
     defer Mac.release(window)
     let raise = key(c"AXRaise")
     defer Mac.release(raise)
