@@ -156,6 +156,7 @@ priv fn text(value: std.ffi.CStr) -> Ref needs { UI } {
 priv struct Tile { cache_key: Ref, title_key: Ref, view: Ref, icon: Ref, name: Ref, title: Ref, preview: Ref }
 priv struct Panel {
     previews: Ref
+    icons: Ref
     window: Ref
     root: Ref
     blur: Ref
@@ -240,7 +241,9 @@ priv fn make_grid(window: Ref, root: Ref) -> Panel needs { UI, Access, Prefs, Ca
     }
     let previews = UI.create(Capture.cache_class())
     Capture.limit(previews, 16)
-    Panel { previews, window, root, blur, glass, shade, tiles, style: load_style() }
+    let icons = UI.create(Capture.cache_class())
+    Capture.limit(icons, 64)
+    Panel { previews, icons, window, root, blur, glass, shade, tiles, style: load_style() }
 }
 
 priv fn apply_style(mut panel: Panel, move next: Style) needs { UI } {
@@ -298,6 +301,13 @@ priv fn highlight(panel: Panel, selected: u64) needs { UI } {
 
 priv struct Slot { tile: Tile, rect: Rect }
 
+priv fn app_icon(icons: Ref, app: Ref) -> Option<Ref> needs { UI, Capture } {
+    if Capture.get(icons, app) is .Some(icon) { return .Some(icon) }
+    let .Some(icon) = UI.icon(app) else { return .None }
+    Capture.store(icons, icon, app)
+    .Some(icon)
+}
+
 priv fn place_header(slot: Slot, style: Style) needs { UI } {
     let tile = slot.tile
     let center = slot.rect.height - (header_height(style) + 10.0) / 2.0
@@ -309,7 +319,8 @@ priv fn place_header(slot: Slot, style: Style) needs { UI } {
     UI.position(tile.title, Rect { x, y: center - (if both { 19.0 } else { 9.5 }), width, height: 19.0 })
 }
 
-priv fn populate(slot: Slot, choice: Choice, style: Style) needs { UI, Form } {
+priv fn populate(panel: Panel, slot: Slot, choice: Choice) needs { UI, Form, Capture } {
+    let style: view Style = panel.style
     let tile = slot.tile
     let rect = slot.rect
     UI.hide_view(tile.view, false)
@@ -321,7 +332,7 @@ priv fn populate(slot: Slot, choice: Choice, style: Style) needs { UI, Form } {
         .Concealed { window, .. } => window.app
         .Application(process) => process
     }
-    let icon = UI.icon(app)
+    let icon = app_icon(panel.icons, app)
     UI.image(tile.icon, icon)
     place_header(slot, style)
     UI.text(tile.name, UI.name(app) ?? text(c"Application"))
@@ -373,7 +384,7 @@ priv fn measure_grid(style: Style, count: u64) -> GridSize needs { UI } {
     }
 }
 
-priv fn layout(panel: Panel, list: Vec<Choice>, selected: u64) needs { UI, Form } {
+priv fn layout(panel: Panel, list: Vec<Choice>, selected: u64) needs { UI, Form, Capture } {
     let size = measure_grid(panel.style, list.len())
     let screen = UI.bounds(UI.screen(UI.screen_class()))
     let Size { width, height } = size.whole
@@ -383,7 +394,7 @@ priv fn layout(panel: Panel, list: Vec<Choice>, selected: u64) needs { UI, Form 
     arrange(panel, list, selected, size)
 }
 
-priv fn arrange(panel: Panel, list: Vec<Choice>, selected: u64, size: GridSize) needs { UI, Form } {
+priv fn arrange(panel: Panel, list: Vec<Choice>, selected: u64, size: GridSize) needs { UI, Form, Capture } {
     let style: view Style = panel.style
     let gap = style.spacing
     let margin = grid_margin(style)
@@ -404,7 +415,7 @@ priv fn arrange(panel: Panel, list: Vec<Choice>, selected: u64, size: GridSize) 
         }
         let left = margin + (i % columns).to_f64() * (w + gap)
         let bottom = height - margin - h - (i / columns).to_f64() * (h + gap)
-        populate(Slot { tile, rect: Rect { x: left, y: bottom, width: w, height: h } }, list[first + i], style)
+        populate(panel, Slot { tile, rect: Rect { x: left, y: bottom, width: w, height: h } }, list[first + i])
     }
     highlight(panel, selected)
 }
