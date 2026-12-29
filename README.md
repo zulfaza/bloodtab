@@ -89,14 +89,14 @@ Quit BloodTab. Drag `build/BloodTab.app` to Applications. The first update from 
 
 ## Website
 
-The site in `web/public` is static and has no build step. Run these commands in `web`.
+The site in `web/public` is static and has no build step. The deploy uses the [Cloudflare CLI](https://developers.cloudflare.com/cf/) (`cf`). Run these commands in `web`.
 
 ```sh
-npx wrangler dev
-npx wrangler deploy
+python3 -m http.server --directory public
+cf deploy public
 ```
 
-The deploy command publishes to `bloodtab.makarima.dev`. The `makarima.dev` zone must be in the same Cloudflare account.
+The first command shows the site at `http://localhost:8000`. The deploy command publishes to `bloodtab.makarima.dev`. The `makarima.dev` zone must be in the same Cloudflare account.
 
 ## Release
 
