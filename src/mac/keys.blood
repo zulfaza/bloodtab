@@ -104,7 +104,7 @@ priv struct Start { selected: u64, held: u64, pressed: u64 }
 
 priv fn load_delay() -> u64 { 40000000 }
 
-priv fn reveal_delay() -> u64 { 200000000 }
+priv fn reveal_delay() -> u64 { 100000000 }
 
 priv fn is_held(modifiers: u64) -> bool needs { Keys } { (Keys.flags(0) & modifiers) == modifiers }
 
