@@ -80,6 +80,21 @@ blood lint
 
 Quit BloodTab. Drag `build/BloodTab.app` to Applications. The first update from an ad hoc build can require new permissions. Keep the same signing identity and bundle identifier for later updates.
 
+## Release
+
+Push a version tag to publish a release. The tag must have the form `vMAJOR.MINOR.PATCH`.
+
+```sh
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+The `Release` workflow checks and builds the app on macOS 26. It sets the app version from the tag. It then publishes a GitHub release with a zip file and its SHA-256 checksum.
+
+Release builds have an ad hoc signature and no Apple notarization. macOS can block the first launch. To allow it, open System Settings → Privacy & Security and click **Open Anyway**. macOS can ask for the permissions again after each update, because the ad hoc signature changes with each build.
+
+To make the same build locally, run `./scripts/build-app.sh --release v0.1.0`.
+
 ## Measure
 
 Run `/Applications/BloodTab.app/Contents/MacOS/BloodTab --check` to measure the mean time for 100 window scans after one warm-up scan.

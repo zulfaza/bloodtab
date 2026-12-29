@@ -1,0 +1,47 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Install Blood
+        run: |
+          archive=blood-0.0.26-macos-arm64.tar.gz
+          curl -fsSL --retry 3 -o "$archive" "https://github.com/anomalyco/blood/releases/download/v0.0.26/$archive"
+          echo "d057a989731a975d68da322a5cee546b72dff5a0553ae9a7df0bf3cdbe2bf028  $archive" | shasum -a 256 -c -
+          mkdir "$RUNNER_TEMP/blood"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/blood"
+          echo "$RUNNER_TEMP/blood" >> "$GITHUB_PATH"
+
+      - name: Check and build
+        run: |
+          blood check
+          blood lint
+          ./scripts/build-app.sh --release "$GITHUB_REF_NAME"
+
+      - name: Package app
+        working-directory: build
+        run: |
+          zip="BloodTab-$GITHUB_REF_NAME-macos-arm64.zip"
+          ditto -c -k --keepParent BloodTab.app "$zip"
+          shasum -a 256 "$zip" > "$zip.sha256"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+            --notes "For Apple silicon. This build has an ad hoc signature and no Apple notarization. macOS can block it." \
+            build/*.zip build/*.zip.sha256
