@@ -4,7 +4,9 @@ BloodTab switches windows on the current macOS desktop. It runs on Apple silicon
 
 ## Run
 
-Open **BloodTab** from Applications or Spotlight. On first use, enable **BloodTab** in System Settings → Privacy & Security → Accessibility. BloodTab waits for access and then enables the shortcuts.
+Open **BloodTab** from Applications or Spotlight. If BloodTab asks for permission, click **Open Settings**. Turn on **BloodTab** in the pane that opens. On macOS 27.3, this pane is **System & App Protection Override**. If BloodTab is missing, click **+** and select BloodTab in Applications. BloodTab enables the shortcuts when you grant access.
+
+If you select **Not Now**, click **⌥⇥ → Open Permission Settings…** to return to the same pane.
 
 Click **⌥⇥** in the menu bar to check the status or select **Quit BloodTab**. To start BloodTab at login, add it in System Settings → General → Login Items & Extensions.
 
@@ -30,7 +32,7 @@ blood lint
 ./build-app.sh
 ```
 
-Quit BloodTab. Drag `build/BloodTab.app` to Applications. The build uses an ad hoc signature. After an update, macOS can ask for Accessibility access again.
+Quit BloodTab. Drag `build/BloodTab.app` to Applications. The build uses an ad hoc signature. After an update, macOS can ask for permission again.
 
 ## Measure
 

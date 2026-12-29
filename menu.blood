@@ -22,31 +22,86 @@ priv extern service Menu {
     @objc("setMenu:")
     fn attach(item: Ref, menu: Ref)
     fn selector(name: std.ffi.CStr) -> Ref = "sel_registerName"
-    @objc_class("NSDictionary")
-    fn dictionary() -> Ref
-    @objc("dictionaryWithObject:forKey:")
-    fn option(cls: Ref, value: Ref, key: Ref) -> Ref
-    fn request(options: Ref) -> bool = "AXIsProcessTrustedWithOptions"
+    @objc_class("NSWorkspace")
+    fn workspace_class() -> Ref
+    @objc("sharedWorkspace")
+    fn workspace(cls: Ref) -> Ref
+    @objc_class("NSURL")
+    fn url_class() -> Ref
+    @objc("URLWithString:")
+    fn url(cls: Ref, value: Ref) -> Ref
+    @objc("methodSignatureForSelector:")
+    fn signature(obj: Ref, selector: Ref) -> Ref
+    @objc_class("NSInvocation")
+    fn invocation_class() -> Ref
+    @objc("invocationWithMethodSignature:")
+    fn invocation(cls: Ref, signature: Ref) -> Ref
+    @objc("setSelector:")
+    fn set_selector(call: Ref, selector: Ref)
+    @objc("setArgument:atIndex:")
+    fn argument(call: Ref, mut value: u64, index: i64)
+    @objc("retainArguments")
+    fn retain_arguments(call: Ref)
+    @objc("invoke")
+    fn invoke(call: Ref)
+    @objc_class("NSAlert")
+    fn alert_class() -> Ref
+    @objc("setMessageText:")
+    fn message(alert: Ref, value: Ref)
+    @objc("setInformativeText:")
+    fn detail(alert: Ref, value: Ref)
+    @objc("addButtonWithTitle:")
+    fn choice(alert: Ref, title: Ref) -> Ref
+    @objc("runModal")
+    fn show(alert: Ref) -> i64
+    @objc("activateIgnoringOtherApps:")
+    fn activate(app: Ref, force: bool)
+    @objc_class("NSMenuItem")
+    fn item_class() -> Ref
+    @objc("separatorItem")
+    fn separator(cls: Ref) -> Ref
+    @objc("addItem:")
+    fn append(menu: Ref, item: Ref)
 }
 
-priv fn status_menu(app: Ref) -> Ref needs { Menu, UI } {
+priv fn settings_action() -> Ref needs { Menu, UI } {
+    let workspace = Menu.workspace(Menu.workspace_class())
+    let open = Menu.selector(c"openURL:")
+    let call = Menu.invocation(Menu.invocation_class(), Menu.signature(workspace, open))
+    Menu.target(call, workspace)
+    Menu.set_selector(call, open)
+    let link = text(c"x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility")
+    let url = Menu.url(Menu.url_class(), link).raw
+    Menu.argument(call, mut url, 2)
+    Menu.retain_arguments(call)
+    call
+}
+
+priv fn status_menu(app: Ref, settings: Ref) -> Ref needs { Menu, UI } {
     let item = Menu.item(Menu.bar(Menu.bar_class()), -1.0)
     let button = Menu.button(item)
     Menu.title(button, text(c"⌥⇥"))
     Menu.tooltip(button, text(c"BloodTab"))
     let menu = UI.create(Menu.menu_class())
-    let status = Menu.add(menu, text(c"BloodTab — Allow Accessibility access"), .None, text(c""))
+    let status = Menu.add(menu, text(c"BloodTab — Permission required"), .None, text(c""))
+    let grant = Menu.add(menu, text(c"Open Permission Settings…"), .Some(Menu.selector(c"invoke")), text(c""))
+    Menu.target(grant, settings)
+    Menu.append(menu, Menu.separator(Menu.item_class()))
     let quit = Menu.add(menu, text(c"Quit BloodTab"), .Some(Menu.selector(c"terminate:")), text(c"q"))
     Menu.target(quit, app)
     Menu.attach(item, menu)
     status
 }
 
-priv fn wait_for_access() -> bool needs { Menu, Mac, Access, Keys, UI } {
+priv fn wait_for_access(app: Ref, settings: Ref) -> bool needs { Menu, Mac, Keys, UI } {
     if Mac.trusted() { return true }
-    let yes = Access.boolean(Access.number_class(), true)
-    let options = Menu.option(Menu.dictionary(), yes, text(c"AXTrustedCheckOptionPrompt"))
-    if Menu.request(options) { return true }
+    let alert = UI.create(Menu.alert_class())
+    Menu.message(alert, text(c"Allow BloodTab to switch windows"))
+    Menu.detail(alert, text(c"BloodTab needs permission to bring the selected window to the front. In System Settings, turn on BloodTab. If it is missing, click + and select BloodTab in Applications."))
+    let _ = Menu.choice(alert, text(c"Open Settings"))
+    let _ = Menu.choice(alert, text(c"Not Now"))
+    Menu.activate(app, true)
+    if Menu.show(alert) == 1000 { Menu.invoke(settings) }
     while !Mac.trusted() {
         let pool = UI.pool()
         defer UI.drain(pool)
