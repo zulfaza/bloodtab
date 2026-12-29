@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+app=build/BloodTab.app
+icons=build/BloodTab.iconset
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$icons"
+plutil -lint Info.plist
+cp Info.plist "$app/Contents/Info.plist"
+blood build --release -o "$app/Contents/MacOS/BloodTab"
+sips -s format png BloodTab.svg --out build/BloodTab.png >/dev/null
+for size in 16 32 128 256 512; do
+    base="$icons/icon_${size}x${size}"
+    sips -z "$size" "$size" build/BloodTab.png --out "$base.png" >/dev/null
+    double=$((size * 2))
+    sips -z "$double" "$double" build/BloodTab.png --out "$base@2x.png" >/dev/null
+done
+iconutil -c icns "$icons" -o "$app/Contents/Resources/BloodTab.icns"
+codesign --force --sign - "$app"
+codesign --verify --strict "$app"

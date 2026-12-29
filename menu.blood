@@ -1,0 +1,56 @@
+namespace bloodtab
+
+priv extern service Menu {
+    @objc_class("NSStatusBar")
+    fn bar_class() -> Ref
+    @objc("systemStatusBar")
+    fn bar(cls: Ref) -> Ref
+    @objc("statusItemWithLength:")
+    fn item(bar: Ref, width: f64) -> Ref
+    @objc("button")
+    fn button(item: Ref) -> Ref
+    @objc("setTitle:")
+    fn title(obj: Ref, title: Ref)
+    @objc("setToolTip:")
+    fn tooltip(button: Ref, tip: Ref)
+    @objc_class("NSMenu")
+    fn menu_class() -> Ref
+    @objc("addItemWithTitle:action:keyEquivalent:")
+    fn add(menu: Ref, label: Ref, action: Option<Ref>, key: Ref) -> Ref
+    @objc("setTarget:")
+    fn target(item: Ref, app: Ref)
+    @objc("setMenu:")
+    fn attach(item: Ref, menu: Ref)
+    fn selector(name: std.ffi.CStr) -> Ref = "sel_registerName"
+    @objc_class("NSDictionary")
+    fn dictionary() -> Ref
+    @objc("dictionaryWithObject:forKey:")
+    fn option(cls: Ref, value: Ref, key: Ref) -> Ref
+    fn request(options: Ref) -> bool = "AXIsProcessTrustedWithOptions"
+}
+
+priv fn status_menu(app: Ref) -> Ref needs { Menu, UI } {
+    let item = Menu.item(Menu.bar(Menu.bar_class()), -1.0)
+    let button = Menu.button(item)
+    Menu.title(button, text(c"⌥⇥"))
+    Menu.tooltip(button, text(c"BloodTab"))
+    let menu = UI.create(Menu.menu_class())
+    let status = Menu.add(menu, text(c"BloodTab — Allow Accessibility access"), .None, text(c""))
+    let quit = Menu.add(menu, text(c"Quit BloodTab"), .Some(Menu.selector(c"terminate:")), text(c"q"))
+    Menu.target(quit, app)
+    Menu.attach(item, menu)
+    status
+}
+
+priv fn wait_for_access() -> bool needs { Menu, Mac, Access, Keys, UI } {
+    if Mac.trusted() { return true }
+    let yes = Access.boolean(Access.number_class(), true)
+    let options = Menu.option(Menu.dictionary(), yes, text(c"AXTrustedCheckOptionPrompt"))
+    if Menu.request(options) { return true }
+    while !Mac.trusted() {
+        let pool = UI.pool()
+        defer UI.drain(pool)
+        if receive(1.0) is .Failed { return false }
+    }
+    true
+}

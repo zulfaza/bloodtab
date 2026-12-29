@@ -4,14 +4,9 @@ BloodTab switches windows on the current macOS desktop. It runs on Apple silicon
 
 ## Run
 
-From the project directory, run the release build.
+Open **BloodTab** from Applications or Spotlight. On first use, enable **BloodTab** in System Settings → Privacy & Security → Accessibility. BloodTab waits for access and then enables the shortcuts.
 
-```sh
-./bloodtab --check
-./bloodtab
-```
-
-If the check shows `Accessibility: false`, open System Settings → Privacy & Security → Accessibility. Enable the terminal app that starts BloodTab. Restart the terminal and run the check again.
+Click **⌥⇥** in the menu bar to check the status or select **Quit BloodTab**. To start BloodTab at login, add it in System Settings → General → Login Items & Extensions.
 
 | Keys | Action |
 | --- | --- |
@@ -20,7 +15,6 @@ If the check shows `Accessibility: false`, open System Settings → Privacy & Se
 | Shift-Option-Tab | Select the previous item. |
 | Release Option | Bring the selected window to the front. |
 | Escape while you hold Option | Cancel the selection. |
-| Control-C in the terminal | Stop BloodTab. |
 
 BloodTab reads the front-to-back window order once per switch. It includes normal windows of regular apps on the current desktop. It excludes hidden and minimized windows. When macOS hides a title, the list shows the app name and window number.
 
@@ -33,11 +27,13 @@ Use [Blood 0.0.26 for macOS arm64](https://github.com/anomalyco/blood/releases/t
 ```sh
 blood check
 blood lint
-blood build --release -o bloodtab
+./build-app.sh
 ```
+
+Quit BloodTab. Drag `build/BloodTab.app` to Applications. The build uses an ad hoc signature. After an update, macOS can ask for Accessibility access again.
 
 ## Measure
 
-Run `./bloodtab --check` to measure the mean time for 100 window scans after one warm-up scan.
+Run `/Applications/BloodTab.app/Contents/MacOS/BloodTab --check` to measure the mean time for 100 window scans after one warm-up scan.
 
-Run `./bloodtab --next` to switch once. It measures the time from the focus request until macOS lists the selected window first. It stops the check after 500 ms. This measurement excludes keyboard input and display refresh.
+Run `/Applications/BloodTab.app/Contents/MacOS/BloodTab --next` to switch once. It measures the time from the focus request until macOS lists the selected window first. It stops the check after 500 ms. This measurement excludes keyboard input and display refresh.

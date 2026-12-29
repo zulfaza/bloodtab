@@ -80,22 +80,23 @@ priv fn cycle(panel: Panel, initial: Input) needs { Mac, UI, Access, Keys, std.s
     if selected != 0 && !focus(list[selected]) { std.sys.Stdio.eprintln("Cannot focus this window.") }
 }
 
-priv fn run() -> u8 needs { Mac, UI, Access, Keys, std.sys.Stdio } {
-    if !Mac.trusted() {
-        std.sys.Stdio.eprintln("Allow Accessibility access in System Settings. Then restart BloodTab.")
-        return 1
-    }
+priv fn run() -> u8 needs { Menu, Mac, UI, Access, Keys, std.sys.Stdio } {
     let app = UI.shared(UI.application())
     let _ = UI.policy(app, 1)
     UI.launch(app)
+    let status = status_menu(app)
+    if !wait_for_access() { return 1 }
     let forward = bind_key(48, 2048, 1)
     defer unbind(forward)
     let backward = bind_key(48, 2560, 2)
     defer unbind(backward)
     if forward is .None || backward is .None {
+        Menu.title(status, text(c"Shortcut in use. Quit and retry."))
         std.sys.Stdio.eprintln("Cannot register Option-Tab or Shift-Option-Tab. Check other shortcuts.")
+        while !(receive(-1.0) is .Failed) {}
         return 1
     }
+    Menu.title(status, text(c"BloodTab — Option-Tab"))
     let panel = make_panel()
     std.sys.Stdio.eprintln("BloodTab is ready. Press Option-Tab. Press Control-C here to stop.")
     loop {
