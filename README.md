@@ -2,6 +2,10 @@
 
 BloodTab switches windows on the current macOS desktop. It runs on Apple silicon.
 
+![The BloodTab grid with eight window previews. The Packing list window is selected.](web/public/preview.png)
+
+The apps and windows in this image are invented. See [bloodtab.makarima.dev](https://bloodtab.makarima.dev) for a demo.
+
 ## Run
 
 Open **BloodTab** from Applications or Spotlight. If BloodTab asks for permission, click **Open Settings**. Turn on **BloodTab** in the pane that opens. On macOS 27.3, this pane is **System & App Protection Override**. If BloodTab is missing, click **+** and select BloodTab in Applications. BloodTab enables the shortcuts when you grant access.
@@ -82,6 +86,7 @@ BloodTab uses the private macOS function `_AXUIElementGetWindow` to match a wind
 - `pkg/objc` contains the local Blood package for callbacks.
 - `assets/icons` contains the app icons.
 - `scripts` contains the build script.
+- `web` contains the website.
 
 ## Build
 
@@ -104,6 +109,17 @@ blood lint
 ```
 
 Quit BloodTab. Drag `build/BloodTab.app` to Applications. The first update from an ad hoc build can require new permissions. Keep the same signing identity and bundle identifier for later updates.
+
+## Website
+
+The site in `web/public` is static and has no build step. Run these commands in `web`.
+
+```sh
+npx wrangler dev
+npx wrangler deploy
+```
+
+The deploy command publishes to `bloodtab.makarima.dev`. The `makarima.dev` zone must be in the same Cloudflare account.
 
 ## Release
 
