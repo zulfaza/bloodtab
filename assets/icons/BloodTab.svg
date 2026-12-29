@@ -1,12 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256">
+  <title>BloodTab · Quick Switch</title>
   <defs>
-    <linearGradient id="red" x2="0" y2="1">
-      <stop stop-color="#ff545b"/>
-      <stop offset="1" stop-color="#ae0035"/>
+    <linearGradient id="g0" x2="0" y2="1">
+      <stop stop-color="#700027"/>
+      <stop offset="1" stop-color="#2a071c"/>
+    </linearGradient>
+    <linearGradient id="g1" x2="0" y2="1">
+      <stop stop-color="#ff5359"/>
+      <stop offset="1" stop-color="#b00036"/>
     </linearGradient>
   </defs>
-  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#red)"/>
-  <rect x="231" y="276" width="446" height="347" rx="60" fill="none" stroke="#ffb5b9" stroke-width="42"/>
-  <rect x="347" y="401" width="446" height="347" rx="60" fill="#bd0038" stroke="white" stroke-width="42"/>
-  <path d="M458 575H670M586 491L670 575 586 659" stroke="white" stroke-width="48" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <rect x="25" y="25" width="206" height="206" rx="47" fill="url(#g0)"/>
+  <path transform="translate(96 124) scale(0.79)" fill="#95203c" d="M-5 -75Q0 -82 5 -75C23 -49 63 -6 63 25A63 63 0 0 1 -63 25C-63 -6 -23 -49 -5 -75Z"/>
+  <path transform="translate(121 124) scale(0.88)" fill="#ff8891" d="M-5 -75Q0 -82 5 -75C23 -49 63 -6 63 25A63 63 0 0 1 -63 25C-63 -6 -23 -49 -5 -75Z"/>
+  <path transform="translate(148 124) scale(0.96)" fill="url(#g1)" d="M-5 -75Q0 -82 5 -75C23 -49 63 -6 63 25A63 63 0 0 1 -63 25C-63 -6 -23 -49 -5 -75Z"/>
 </svg>

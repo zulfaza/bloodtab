@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="1800" viewBox="0 0 2000 1800">
+  <title>BloodTab · Menu Bar</title>
+  <defs>
+    <mask id="m0" maskUnits="userSpaceOnUse" x="0" y="0" width="2000" height="1800">
+      <rect width="2000" height="1800" fill="white"/>
+      <path transform="translate(900 880) scale(8.2)" fill="black" stroke="black" stroke-width="26" d="M-5 -75Q0 -82 5 -75C23 -49 63 -6 63 25A63 63 0 0 1 -63 25C-63 -6 -23 -49 -5 -75Z"/>
+    </mask>
+    <mask id="m1" maskUnits="userSpaceOnUse" x="0" y="0" width="2000" height="1800">
+      <rect width="2000" height="1800" fill="white"/>
+      <path transform="translate(1270 865) scale(9)" fill="black" stroke="black" stroke-width="26" d="M-5 -75Q0 -82 5 -75C23 -49 63 -6 63 25A63 63 0 0 1 -63 25C-63 -6 -23 -49 -5 -75Z"/>
+    </mask>
+  </defs>
+  <g mask="url(#m0)"><path transform="translate(560 890) scale(7.6)" fill="white" d="M-5 -75Q0 -82 5 -75C23 -49 63 -6 63 25A63 63 0 0 1 -63 25C-63 -6 -23 -49 -5 -75Z"/></g>
+  <g mask="url(#m1)"><path transform="translate(900 880) scale(8.2)" fill="white" d="M-5 -75Q0 -82 5 -75C23 -49 63 -6 63 25A63 63 0 0 1 -63 25C-63 -6 -23 -49 -5 -75Z"/></g>
+  <path transform="translate(1270 865) scale(9)" fill="white" d="M-5 -75Q0 -82 5 -75C23 -49 63 -6 63 25A63 63 0 0 1 -63 25C-63 -6 -23 -49 -5 -75Z"/>
+</svg>

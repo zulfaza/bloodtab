@@ -84,6 +84,7 @@ Package {
             "getShareableContentExcludingDesktopWindows:onScreenWindowsOnly:completionHandler:"
             "icon"
             "image"
+            "imageNamed:"
             "initWithCGImage:size:"
             "initWithDesktopIndependentWindow:"
             "invocationWithMethodSignature:"

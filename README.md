@@ -6,9 +6,9 @@ BloodTab switches windows on the current macOS desktop. It runs on Apple silicon
 
 Open **BloodTab** from Applications or Spotlight. If BloodTab asks for permission, click **Open Settings**. Turn on **BloodTab** in the pane that opens. On macOS 27.3, this pane is **System & App Protection Override**. If BloodTab is missing, click **+** and select BloodTab in Applications. BloodTab enables the shortcuts when you grant access.
 
-If you select **Not Now**, click **⌥⇥ → Open Permission Settings…** to return to the same pane.
+If you select **Not Now**, click the drops icon → **Open Permission Settings…** to return to the same pane.
 
-Click **⌥⇥** in the menu bar to check the status or select **Quit BloodTab**. To start BloodTab at login, add it in System Settings → General → Login Items & Extensions.
+Click the drops icon in the menu bar to check the status or select **Quit BloodTab**. To start BloodTab at login, add it in System Settings → General → Login Items & Extensions.
 
 | Keys | Action |
 | --- | --- |
@@ -20,7 +20,7 @@ Click **⌥⇥** in the menu bar to check the status or select **Quit BloodTab**
 
 BloodTab lists visible windows in front-to-back order. Apps without a visible window appear last. Select one to open the app. Each page shows up to eight tiles.
 
-To see window previews, select **⌥⇥ → Window Preview Permissions…**. Enable **BloodTab** in **Screen & System Audio Recording**. If necessary, click **+** and select BloodTab in Applications. Restart BloodTab if macOS asks.
+To see window previews, select the drops icon → **Window Preview Permissions…**. Enable **BloodTab** in **Screen & System Audio Recording**. If necessary, click **+** and select BloodTab in Applications. Restart BloodTab if macOS asks.
 
 BloodTab requests one image per visible window on the current page. It keeps the images in memory while the grid is open. Quick taps skip capture. When macOS blocks capture, the grid shows app icons. If a title is missing, BloodTab also checks Accessibility and ScreenCaptureKit. It shows **Untitled** if the app supplies no title.
 

@@ -11,6 +11,10 @@ priv extern service Menu {
     fn button(item: Ref) -> Ref
     @objc("setTitle:")
     fn title(obj: Ref, title: Ref)
+    @objc_class("NSImage")
+    fn image_class() -> Ref
+    @objc("imageNamed:")
+    fn image(cls: Ref, name: Ref) -> Option<Ref>
     @objc("setToolTip:")
     fn tooltip(button: Ref, tip: Ref)
     @objc_class("NSMenu")
@@ -79,7 +83,10 @@ priv fn settings_action(link: Ref) -> Ref needs { Menu, UI } {
 priv fn status_menu(app: Ref, settings: Ref) -> Ref needs { Menu, UI } {
     let item = Menu.item(Menu.bar(Menu.bar_class()), -1.0)
     let button = Menu.button(item)
-    Menu.title(button, text(c"⌥⇥"))
+    match Menu.image(Menu.image_class(), text(c"MenuBarIconTemplate")) {
+        .Some(image) => UI.image(button, .Some(image))
+        .None => Menu.title(button, text(c"⌥⇥"))
+    }
     Menu.tooltip(button, text(c"BloodTab"))
     let menu = UI.create(Menu.menu_class())
     let status = Menu.add(menu, text(c"BloodTab — Permission required"), .None, text(c""))

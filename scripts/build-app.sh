@@ -20,5 +20,8 @@ for size in 16 32 128 256 512; do
     sips -z "$double" "$double" build/BloodTab.png --out "$base@2x.png" >/dev/null
 done
 iconutil -c icns "$icons" -o "$app/Contents/Resources/BloodTab.icns"
+sips -s format png assets/icons/MenuBarIcon.svg --out build/MenuBarIcon.png >/dev/null
+sips -z 18 20 build/MenuBarIcon.png --out "$app/Contents/Resources/MenuBarIconTemplate.png" >/dev/null
+sips -z 36 40 build/MenuBarIcon.png --out "$app/Contents/Resources/MenuBarIconTemplate@2x.png" >/dev/null
 codesign --force --sign "$identity" "$app"
 codesign --verify --strict "$app"
