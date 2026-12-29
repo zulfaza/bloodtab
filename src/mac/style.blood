@@ -69,6 +69,8 @@ priv enum Setting {
     BackKey
     BackShift
     BackName
+    HiddenApps
+    HiddenTitles
 }
 
 priv fn setting_key(setting: Setting) -> Ref needs { UI } {
@@ -97,6 +99,8 @@ priv fn setting_key(setting: Setting) -> Ref needs { UI } {
         .BackKey => c"backKey"
         .BackShift => c"backShift"
         .BackName => c"backName"
+        .HiddenApps => c"hiddenApps"
+        .HiddenTitles => c"hiddenTitles"
     })
 }
 

@@ -461,7 +461,7 @@ priv fn sidebar(list: Ref) -> Ref needs { UI, Form } {
     scroll
 }
 
-priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Menu, Capture, Typing, Updates } {
+priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Access, Matching, Menu, Capture, Typing, Updates } {
     let window = UI.create(Form.window_class())
     UI.style(window, 32771)
     Form.release_on_close(window, false)
@@ -473,6 +473,7 @@ priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Menu,
     let list = pane_list([
         Pane { name: c"General", symbol: c"gearshape.fill", tint: color(0.56, 0.56, 0.58) }
         Pane { name: c"Shortcuts", symbol: c"keyboard.fill", tint: color(0.56, 0.56, 0.58) }
+        Pane { name: c"Filters", symbol: c"line.3.horizontal.decrease", tint: color(0.56, 0.56, 0.58) }
         Pane { name: c"Appearance", symbol: c"circle.lefthalf.filled", tint: color(0.08, 0.08, 0.09) }
     ])
     let backdrop = UI.create(UI.blur())
@@ -495,7 +496,7 @@ priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Menu,
     UI.add(root, tabs)
     let (general, login, general_note) = general_pane(app)
     let (shortcuts, recorder, app_recorder, back_recorder, note) = shortcut_pane(app)
-    let views = [general, shortcuts, appearance_pane(app)]
+    let views = [general, shortcuts, filter_pane(), appearance_pane(app)]
     for view in views {
         let tab = UI.create(Form.tab_class())
         Form.tab_view(tab, view)

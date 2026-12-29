@@ -41,6 +41,7 @@ Click the drops icon → **Settings…** to change the shortcut and the grid. Bl
 | --- | --- |
 | General | Launch at login, check for updates, quit |
 | Shortcuts | Shortcut that switches windows, shortcut that switches in the active app, key that goes back |
+| Filters | Apps to hide, window titles to hide |
 | Appearance | Background, theme, preview size, grid, tiles, selection, tile labels |
 
 To change a shortcut, click it and press the new keys. Use Command, Option or Control with one key. You cannot include Shift. You can use Command-Tab. BloodTab then replaces the macOS app switcher while it runs. BloodTab gets the keys before other apps, so do not use a shortcut that you need in another app.
@@ -50,6 +51,11 @@ macOS hides the keys from BloodTab while you type in a password field. The short
 To change the key that goes back, click **Go back** and press a key, with or without Shift. BloodTab uses it together with the modifier keys of each shortcut. The default is Shift with the shortcut. To restore it, press Shift and the main key.
 
 Two shortcuts cannot use the same keys. If your saved keys already use Option-`, **Switch in active app** shows **Not set** until you record a different shortcut. This shortcut does nothing if the active app has fewer than two windows on the current desktop, with minimized windows included.
+
+Use **Filters** to hide items from the grid. Press Return after each entry. BloodTab ignores the case of letters.
+
+- **Hide apps** needs the full name of the app. The active app shortcut still shows the windows of a hidden app.
+- **Hide windows with this text in the title** needs only a part of the title. It applies to both shortcuts. It needs the Screen & System Audio Recording permission, because macOS hides the titles without it.
 
 **Check for Updates** compares the app version with the latest [GitHub release](https://github.com/zulfaza/bloodtab/releases). If there is a newer version, it opens the release page. BloodTab does not check automatically.
 

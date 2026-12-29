@@ -117,8 +117,8 @@ priv fn position(list: Vec<Choice>, choice: Choice) -> Option<u64> needs { Mac }
     .None
 }
 
-priv fn updated_choices(list: Vec<Choice>, found: Vec<Choice>, source: Source) -> Option<Vec<Choice>> needs { Menu, Mac, UI } {
-    let current = list_choices(found, source)
+priv fn updated_choices(list: Vec<Choice>, scan: Scan) -> Option<Vec<Choice>> needs { Menu, Mac, UI, Matching } {
+    let current = list_choices(snapshot(), scan)
     let next = Vec<Choice>.new()
     let kept: u64 = 0
     let ranks: Vec<u8> = [0, 1, 2]

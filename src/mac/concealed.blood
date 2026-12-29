@@ -3,7 +3,7 @@ namespace bloodtab
 @derive(Copy)
 priv enum Concealment { Minimized, Hidden }
 
-priv struct Scan { cache: Ref, pending: Vec<Ref>, found: Vec<Choice> }
+priv struct Scan { cache: Ref, pending: Vec<Ref>, found: Vec<Choice>, source: Source, filters: Filters }
 
 priv fn read_attribute(element: Ref, name: std.ffi.CStr) -> Option<Ref> needs { Mac, Access } {
     let field = key(name)
@@ -64,8 +64,8 @@ priv fn scan_app(cache: Ref, pid: i32, hidden: bool) needs { Capture, Mac, Acces
     objc.once_block_release(move block)
 }
 
-priv fn start_scan(source: Source) -> Scan needs { Capture, Mac, Access, UI, Updates, Form, Prefs, Menu, objc.BlockSys } {
-    let scan = Scan { cache: UI.create(Capture.cache_class()), pending: Vec<Ref>.new(), found: Vec<Choice>.new() }
+priv fn start_scan(source: Source) -> Scan needs { Capture, Mac, Access, UI, Updates, Form, Prefs, Matching, Menu, objc.BlockSys } {
+    let scan = Scan { cache: UI.create(Capture.cache_class()), pending: Vec<Ref>.new(), found: Vec<Choice>.new(), source, filters: load_filters(source) }
     let apps = Mac.apps(Menu.workspace(Menu.workspace_class()))
     for i in 0..Mac.count(apps) {
         let app = Mac.item(apps, i)

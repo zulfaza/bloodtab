@@ -65,28 +65,40 @@ priv fn has_window(list: Vec<Choice>, id: u32) -> bool {
     false
 }
 
-priv fn list_choices(found: Vec<Choice>, source: Source) -> Vec<Choice> needs { Menu, Mac, UI } {
+priv fn list_choices(windows: Vec<Window>, scan: Scan) -> Vec<Choice> needs { Menu, Mac, UI, Matching } {
     let list = Vec<Choice>.new()
-    for window in snapshot() {
-        if (source is .App(pid) && pid != window.pid) || has_window(found, window.id) { continue }
-        list.push(.Visible(window))
+    let owners = Vec<i32>.new()
+    for window in windows {
+        if (scan.source is .App(pid) && pid != window.pid) || has_window(scan.found, window.id) { continue }
+        owners.push(window.pid)
+        if !hides_window(scan.filters, window) { list.push(.Visible(window)) }
     }
-    for item in found {
-        if choice_window(item) is .Some(window) && Mac.process(Mac.running_app(), window.pid) is .Some(_) { list.push(item) }
+    for item in scan.found {
+        let .Some(window) = choice_window(item) else { continue }
+        if Mac.process(Mac.running_app(), window.pid) is .None { continue }
+        owners.push(window.pid)
+        if !hides_window(scan.filters, window) { list.push(item) }
     }
-    if source is .App(_) { return list }
-    let windows = list.len()
+    if scan.source is .App(_) { return list }
     let apps = Mac.apps(Menu.workspace(Menu.workspace_class()))
     for i in 0..Mac.count(apps) {
         let app = Mac.item(apps, i)
-        if Mac.policy(app) != 0 { continue }
+        if Mac.policy(app) != 0 || hides_app(scan.filters, app) { continue }
         let pid = Mac.pid(app)
-        let listed = for j in 0..windows {
-            if choice_window(list[j]) is .Some(window) && window.pid == pid { break true }
+        let listed = for owner in owners {
+            if owner == pid { break true }
         } else { false }
         if !listed { list.push(.Application(app)) }
     }
     list
+}
+
+priv fn hides_current(windows: Vec<Window>, scan: Scan) -> bool needs { UI, Matching } {
+    for window in windows {
+        if scan.source is .App(pid) && pid != window.pid { continue }
+        return hides_window(scan.filters, window)
+    }
+    false
 }
 
 priv fn select_choice(choice: Choice) -> bool needs { Menu, Mac, Access } {

@@ -1,0 +1,68 @@
+namespace bloodtab
+
+priv extern service Matching {
+    @objc("stringArrayForKey:")
+    fn strings(prefs: Ref, key: Ref) -> Option<Ref>
+    @objc("localizedCaseInsensitiveContainsString:")
+    fn contains(value: Ref, part: Ref) -> bool
+    @objc("localizedCaseInsensitiveCompare:")
+    fn compare(value: Ref, other: Ref) -> i64
+    @objc_class("NSTokenField")
+    fn field_class() -> Ref
+}
+
+priv struct Filters { apps: Vec<Ref>, titles: Vec<Ref> }
+
+priv fn load_entries(setting: Setting) -> Vec<Ref> needs { UI, Prefs, Matching, Mac } {
+    let entries = Vec<Ref>.new()
+    let .Some(stored) = Matching.strings(Prefs.shared(Prefs.class()), setting_key(setting)) else { return entries }
+    for i in 0..Mac.count(stored) { entries.push(Mac.item(stored, i)) }
+    entries
+}
+
+priv fn load_filters(source: Source) -> Filters needs { UI, Prefs, Matching, Mac } {
+    let apps = match source {
+        .AllApps => load_entries(.HiddenApps)
+        .App(_) => Vec<Ref>.new()
+    }
+    Filters { apps, titles: load_entries(.HiddenTitles) }
+}
+
+priv fn hides_app(filters: Filters, app: Ref) -> bool needs { UI, Matching } {
+    let .Some(name) = UI.name(app) else { return false }
+    for entry in filters.apps {
+        if Matching.compare(name, entry) == 0 { return true }
+    }
+    false
+}
+
+priv fn hides_window(filters: Filters, window: Window) -> bool needs { UI, Matching } {
+    if hides_app(filters, window.app) { return true }
+    let .Some(title) = window.title else { return false }
+    for entry in filters.titles {
+        if Matching.contains(title, entry) { return true }
+    }
+    false
+}
+
+priv fn filter_card(mut sheet: Sheet, title: std.ffi.CStr, setting: Setting) needs { UI, Form, Prefs, Access, Matching } {
+    card(mut sheet, Card { title, rows: 2 })
+    sheet.fresh = false
+    sheet.y -= 76.0
+    let field = UI.create(Matching.field_class())
+    Form.describe(field, text(title))
+    UI.position(field, Rect { x: 32.0, y: sheet.y + 10.0, width: 436.0, height: 56.0 })
+    UI.add(sheet.root, field)
+    let options = UI.create(Prefs.dictionary())
+    Prefs.put(options, Access.boolean(Access.number_class(), true), text(c"NSContinuouslyUpdatesValue"))
+    let path = Form.append(text(c"values."), setting_key(setting))
+    Form.bind(field, text(c"value"), Form.controller(Form.controller_class()), path, .Some(options))
+}
+
+priv fn filter_pane() -> Ref needs { UI, Form, Prefs, Access, Matching } {
+    let sheet = new_sheet(420.0)
+    filter_card(mut sheet, c"Hide apps", .HiddenApps)
+    filter_card(mut sheet, c"Hide windows with this text in the title", .HiddenTitles)
+    UI.text(pane_note(sheet), text(c"Type an app name or a part of a title. Press Return after each entry."))
+    sheet.root
+}
