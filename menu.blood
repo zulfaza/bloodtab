@@ -64,13 +64,12 @@ priv extern service Menu {
     fn append(menu: Ref, item: Ref)
 }
 
-priv fn settings_action() -> Ref needs { Menu, UI } {
+priv fn settings_action(link: Ref) -> Ref needs { Menu, UI } {
     let workspace = Menu.workspace(Menu.workspace_class())
     let open = Menu.selector(c"openURL:")
     let call = Menu.invocation(Menu.invocation_class(), Menu.signature(workspace, open))
     Menu.target(call, workspace)
     Menu.set_selector(call, open)
-    let link = text(c"x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility")
     let url = Menu.url(Menu.url_class(), link).raw
     Menu.argument(call, mut url, 2)
     Menu.retain_arguments(call)
@@ -86,6 +85,8 @@ priv fn status_menu(app: Ref, settings: Ref) -> Ref needs { Menu, UI } {
     let status = Menu.add(menu, text(c"BloodTab — Permission required"), .None, text(c""))
     let grant = Menu.add(menu, text(c"Open Permission Settings…"), .Some(Menu.selector(c"invoke")), text(c""))
     Menu.target(grant, settings)
+    let previews = Menu.add(menu, text(c"Window Preview Permissions…"), .Some(Menu.selector(c"invoke")), text(c""))
+    Menu.target(previews, settings_action(text(c"x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_ScreenCapture")))
     Menu.append(menu, Menu.separator(Menu.item_class()))
     let quit = Menu.add(menu, text(c"Quit BloodTab"), .Some(Menu.selector(c"terminate:")), text(c"q"))
     Menu.target(quit, app)

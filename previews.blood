@@ -1,0 +1,155 @@
+namespace bloodtab
+
+priv extern service Capture {
+    fn allowed() -> bool = "CGPreflightScreenCaptureAccess"
+    @objc_class("SCShareableContent")
+    fn content_class() -> Ref
+    @objc_block("once")
+    fn callback(f: (Option<Ref>, Option<Ref>) -> ()) -> objc.OnceBlock<fn(Option<Ref>, Option<Ref>) -> ()>
+    @objc("getShareableContentExcludingDesktopWindows:onScreenWindowsOnly:completionHandler:")
+    fn request(cls: Ref, exclude: bool, visible: bool, block: objc.OnceBlock<fn(Option<Ref>, Option<Ref>) -> ()>)
+    @objc("setObject:forKey:")
+    fn store(cache: Ref, value: Ref, key: Ref)
+    @objc_class("NSCache")
+    fn cache_class() -> Ref
+    @objc("objectForKey:")
+    fn get(cache: Ref, key: Ref) -> Option<Ref>
+    @objc("windows")
+    fn windows(content: Ref) -> Ref
+    @objc("windowID")
+    fn id(window: Ref) -> u32
+    @objc("frame")
+    fn frame(window: Ref) -> Rect
+    @objc_class("SCContentFilter")
+    fn filter_class() -> Ref
+    @objc("alloc")
+    fn alloc(cls: Ref) -> Ref
+    @objc("initWithDesktopIndependentWindow:")
+    fn filter(obj: Ref, window: Ref) -> Ref
+    @objc_class("SCStreamConfiguration")
+    fn config() -> Ref
+    @objc("setWidth:")
+    fn width(config: Ref, width: u64)
+    @objc("setHeight:")
+    fn height(config: Ref, height: u64)
+    @objc("setShowsCursor:")
+    fn cursor(config: Ref, show: bool)
+    @objc("setIgnoreShadowsSingleWindow:")
+    fn ignore_shadow(config: Ref, ignore: bool)
+    @objc_class("SCScreenshotManager")
+    fn manager() -> Ref
+    @objc("captureImageWithFilter:configuration:completionHandler:")
+    fn capture(cls: Ref, filter: Ref, config: Ref, block: objc.OnceBlock<fn(Option<Ref>, Option<Ref>) -> ()>)
+    @objc_class("NSImage")
+    fn image_class() -> Ref
+    @objc("initWithCGImage:size:")
+    fn image(obj: Ref, image: Ref, move size: Size) -> Ref
+    @objc("retain")
+    fn retain(obj: Ref) -> Ref
+    @objc("release")
+    fn release(obj: Ref)
+}
+
+priv fn save_result(cache: Ref, key: Ref) -> objc.OnceBlock<fn(Option<Ref>, Option<Ref>) -> ()> needs { Capture } {
+    let _ = Capture.retain(cache)
+    let _ = Capture.retain(key)
+    Capture.callback { value, _ =>
+        if value is .Some(content) { Capture.store(cache, content, key) }
+        Capture.release(key)
+        Capture.release(cache)
+    }
+}
+
+@repr(C) @derive(Copy)
+priv struct Size { width: f64, height: f64 }
+
+@derive(Copy)
+priv struct Preview {
+    tile: Tile
+    size: Size
+}
+
+@derive(Copy)
+priv enum Loading { Content, Images, Done }
+
+priv struct Page {
+    cache: Ref
+    pending: Vec<Preview>
+    state: Loading
+    first: u64
+}
+
+priv fn start_page(panel: Panel, list: Vec<Choice>, selected: u64) -> Page needs { UI, Capture, objc.BlockSys } {
+    present(panel, list, selected)
+    let first = selected / panel.tiles.len() * panel.tiles.len()
+    let cache = UI.create(Capture.cache_class())
+    let page = Page { cache, pending: Vec<Preview>.new(), state: .Done, first }
+    if Capture.allowed() {
+        let block = save_result(cache, text(c"content"))
+        Capture.request(Capture.content_class(), true, true, block)
+        objc.once_block_release(move block)
+        page.state = .Content
+    }
+    page
+}
+
+priv fn request_image(cache: Ref, window: Ref, tile: Tile) -> Preview needs { UI, Capture, objc.BlockSys } {
+    let frame = Capture.frame(window)
+    let bounds = Capture.frame(tile.view)
+    let sx = (bounds.width - 16.0) / frame.width
+    let sy = (bounds.height - 58.0) / frame.height
+    let scale = if sx < sy { sx } else { sy }
+    let size = Size { width: frame.width * scale, height: frame.height * scale }
+    let filter = Capture.filter(Capture.alloc(Capture.filter_class()), window)
+    defer Capture.release(filter)
+    let config = UI.create(Capture.config())
+    defer Capture.release(config)
+    Capture.width(config, (size.width * 2.0).to_u64())
+    Capture.height(config, (size.height * 2.0).to_u64())
+    Capture.cursor(config, false)
+    Capture.ignore_shadow(config, true)
+    let block = save_result(cache, tile.cache_key)
+    Capture.capture(Capture.manager(), filter, config, block)
+    objc.once_block_release(move block)
+    Preview { tile, size }
+}
+
+priv fn update_page(mut page: Page, panel: Panel, list: Vec<Choice>) needs { UI, Capture, objc.BlockSys, Mac } {
+    if page.state is .Done { return }
+    if page.state is .Content {
+        let .Some(content) = Capture.get(page.cache, text(c"content")) else { return }
+        let windows = Capture.windows(content)
+        for i in 0..Mac.count(windows) {
+            let window = Mac.item(windows, i)
+            for j in 0..panel.tiles.len() {
+                if page.first + j >= list.len() { break }
+                let .Visible(target) = list[page.first + j] else { continue }
+                if target.id != Capture.id(window) { continue }
+                let frame = Capture.frame(window)
+                if frame.width >= 1.0 && frame.height >= 1.0 {
+                    page.pending.push(request_image(page.cache, window, panel.tiles[j]))
+                }
+                break
+            }
+        }
+        page.state = .Images
+    }
+    let before = page.pending.len()
+    let i = before
+    while i > 0 {
+        i -= 1
+        let entry = page.pending[i]
+        let .Some(raw) = Capture.get(page.cache, entry.tile.cache_key) else { continue }
+        let bounds = Capture.frame(entry.tile.view)
+        let size = entry.size
+        let x = (bounds.width - size.width) / 2.0
+        let y = (bounds.height - 42.0 - size.height) / 2.0
+        let image = Capture.image(Capture.alloc(Capture.image_class()), raw, size)
+        UI.position(entry.tile.preview, Rect { x, y, width: size.width, height: size.height })
+        UI.image(entry.tile.preview, .Some(image))
+        Capture.release(image)
+        let _ = page.pending.try_remove(i)
+    }
+    if before != page.pending.len() { UI.flush(UI.transaction()) }
+    if page.pending.len() == 0 { page.state = .Done }
+}

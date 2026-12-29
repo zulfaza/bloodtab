@@ -1,0 +1,5 @@
+Package {
+    name: "objc"
+    caps: []
+    ffi: Ffi { symbols: ["_Block_release"] }
+}

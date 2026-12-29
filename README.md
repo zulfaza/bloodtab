@@ -13,18 +13,24 @@ Click **⌥⇥** in the menu bar to check the status or select **Quit BloodTab**
 | Keys | Action |
 | --- | --- |
 | Tap Option-Tab | Switch to the previous window. |
-| Hold Option and press Tab | Show the list after 80 ms. Press Tab again to select the next window. |
+| Hold Option and press Tab | Show the grid after 80 ms. Press Tab again to select the next window. |
 | Shift-Option-Tab | Select the previous item. |
 | Release Option | Bring the selected window to the front. |
 | Escape while you hold Option | Cancel the selection. |
 
-BloodTab reads the front-to-back window order once per switch. It includes normal windows of regular apps on the current desktop. It excludes hidden and minimized windows. When macOS hides a title, the list shows the app name and window number.
+BloodTab lists visible windows in front-to-back order. Apps without a visible window appear last. Select one to open the app. Each page shows up to eight tiles.
+
+To see window previews, select **⌥⇥ → Window Preview Permissions…**. Enable **BloodTab** in **Screen & System Audio Recording**. If necessary, click **+** and select BloodTab in Applications. Restart BloodTab if macOS asks.
+
+BloodTab requests one image per visible window on the current page. It keeps the images in memory while the grid is open. Quick taps skip capture. When macOS blocks capture, the grid shows app icons. If macOS hides a title, the grid shows the window number.
 
 BloodTab uses the private macOS function `_AXUIElementGetWindow` to match a window to its Accessibility object. A macOS update can change this function. An app that does not support Accessibility can reject a switch.
 
 ## Build
 
 Use [Blood 0.0.26 for macOS arm64](https://github.com/anomalyco/blood/releases/tag/v0.0.26) and the Xcode command line tools. Put the Blood compiler on your PATH.
+
+The local `objc` package adapts the [Blood 0.0.26 block code](https://github.com/anomalyco/blood/blob/v0.0.26/pkg/objc/block.blood) for one-shot callbacks. The compiler rejects the full external package because its class builder requires `std.Unsafe`.
 
 ```sh
 blood check

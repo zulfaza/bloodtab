@@ -11,6 +11,14 @@ priv extern service Mac {
     fn process(cls: Ref, pid: i32) -> Option<Ref>
     @objc("activationPolicy")
     fn policy(app: Ref) -> i64
+    @objc("runningApplications")
+    fn apps(workspace: Ref) -> Ref
+    @objc("processIdentifier")
+    fn pid(app: Ref) -> i32
+    @objc("bundleURL")
+    fn bundle(app: Ref) -> Option<Ref>
+    @objc("openURL:")
+    fn open(workspace: Ref, url: Ref) -> bool
     fn trusted() -> bool = "AXIsProcessTrusted"
     fn windows(options: u32, relative: u32) -> Option<Ref> = "CGWindowListCopyWindowInfo"
     fn count(array: Ref) -> i64 = "CFArrayGetCount"
@@ -32,7 +40,36 @@ priv fn integer(dict: Ref, field: Ref) -> Option<i32> needs { Mac } {
 }
 
 @derive(Copy)
-priv struct Window { pid: i32, id: u32, name: Ref }
+priv struct Window { pid: i32, id: u32, app: Ref, title: Ref }
+
+@derive(Copy)
+priv enum Choice { Visible(Window), Application(Ref) }
+
+priv fn choices(windows: Vec<Window>) -> Vec<Choice> needs { Menu, Mac } {
+    let list = Vec<Choice>.new()
+    for window in windows { list.push(.Visible(window)) }
+    let apps = Mac.apps(Menu.workspace(Menu.workspace_class()))
+    for i in 0..Mac.count(apps) {
+        let app = Mac.item(apps, i)
+        if Mac.policy(app) != 0 { continue }
+        let pid = Mac.pid(app)
+        let visible = for window in windows {
+            if window.pid == pid { break true }
+        } else { false }
+        if !visible { list.push(.Application(app)) }
+    }
+    list
+}
+
+priv fn select_choice(choice: Choice) -> bool needs { Menu, Mac, Access } {
+    match choice {
+        .Visible(window) => focus(window)
+        .Application(app) => {
+            let .Some(url) = Mac.bundle(app) else { return false }
+            Mac.open(Menu.workspace(Menu.workspace_class()), url)
+        }
+    }
+}
 
 priv fn snapshot() -> Vec<Window> needs { Mac, UI, Access } {
     let result = Vec<Window>.new()
@@ -44,8 +81,6 @@ priv fn snapshot() -> Vec<Window> needs { Mac, UI, Access } {
     defer Mac.release(owner)
     let number = key(c"kCGWindowNumber")
     defer Mac.release(number)
-    let app_name = key(c"kCGWindowOwnerName")
-    defer Mac.release(app_name)
     let title = key(c"kCGWindowName")
     defer Mac.release(title)
     for i in 0..Mac.count(list) {
@@ -56,14 +91,12 @@ priv fn snapshot() -> Vec<Window> needs { Mac, UI, Access } {
         if pid <= 0 || id <= 0 { continue }
         let .Some(app) = Mac.process(Mac.running_app(), pid) else { continue }
         if Mac.policy(app) != 0 { continue }
-        let .Some(owner_name) = Mac.value(dict, app_name) else { continue }
-        let name = UI.append(text(c" "), owner_name)
-        if Mac.value(dict, title) is .Some(caption) && UI.length(caption) > 0 {
-            name = UI.append(UI.append(name, text(c"   —   ")), caption)
+        let caption = if Mac.value(dict, title) is .Some(value) && UI.length(value) > 0 {
+            UI.copy_string(UI.string_class(), value)
         } else {
-            name = UI.append(name, UI.append(text(c"   #"), UI.describe(UI.number(Access.number_class(), id))))
+            UI.append(text(c"Window "), UI.describe(UI.number(Access.number_class(), id)))
         }
-        result.push(Window { pid, id: id.to_u32(), name })
+        result.push(Window { pid, id: id.to_u32(), app, title: caption })
     }
     result
 }
@@ -130,7 +163,7 @@ priv fn switch_once(list: Vec<Window>) -> u8 needs { Mac, UI, Access, std.sys.St
 }
 
 pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
-    provide { Mac, Access, UI, Keys, Menu } {
+    provide { Mac, Access, UI, Keys, Menu, Capture, objc.BlockSys } {
         let pool = UI.pool()
         defer UI.drain(pool)
         let args = std.os.args()

@@ -36,8 +36,6 @@ priv extern service UI {
     fn ignore(panel: Ref, ignore: bool)
     @objc("setFrame:display:")
     fn frame(panel: Ref, move rect: Rect, display: bool)
-    @objc("center")
-    fn center(panel: Ref)
     @objc("contentView")
     fn content(panel: Ref) -> Ref
     @objc("addSubview:")
@@ -62,20 +60,66 @@ priv extern service UI {
     fn font() -> Ref
     @objc("boldSystemFontOfSize:")
     fn bold(cls: Ref, size: f64) -> Ref
+    @objc_class("NSFontManager")
+    fn font_manager() -> Ref
+    @objc("sharedFontManager")
+    fn fonts(cls: Ref) -> Ref
+    @objc("convertFont:toHaveTrait:")
+    fn convert(manager: Ref, font: Ref, trait: u64) -> Ref
     @objc("systemFontOfSize:")
     fn regular(cls: Ref, size: f64) -> Ref
     @objc("setFont:")
     fn set_font(label: Ref, font: Ref)
     @objc_class("NSColor")
     fn color() -> Ref
-    @objc("controlAccentColor")
-    fn accent(cls: Ref) -> Ref
-    @objc("labelColor")
-    fn normal(cls: Ref) -> Ref
     @objc("setTextColor:")
     fn tint(label: Ref, color: Ref)
     @objc("stringByAppendingString:")
     fn append(text: Ref, other: Ref) -> Ref
+    @objc("stringWithString:")
+    fn copy_string(cls: Ref, value: Ref) -> Ref
+    @objc("localizedName")
+    fn name(app: Ref) -> Option<Ref>
+    @objc("icon")
+    fn icon(app: Ref) -> Option<Ref>
+    @objc_class("NSScreen")
+    fn screen_class() -> Ref
+    @objc("mainScreen")
+    fn screen(cls: Ref) -> Ref
+    @objc("visibleFrame")
+    fn bounds(screen: Ref) -> Rect
+    @objc("setOpaque:")
+    fn opaque(panel: Ref, opaque: bool)
+    @objc("clearColor")
+    fn clear(cls: Ref) -> Ref
+    @objc("setBackgroundColor:")
+    fn background(panel: Ref, color: Ref)
+    @objc_class("NSView")
+    fn view() -> Ref
+    @objc("setWantsLayer:")
+    fn backed(view: Ref, enabled: bool)
+    @objc("layer")
+    fn layer(view: Ref) -> Ref
+    @objc("setCornerRadius:")
+    fn radius(layer: Ref, radius: f64)
+    @objc("setMasksToBounds:")
+    fn clip(layer: Ref, enabled: bool)
+    @objc("setBorderWidth:")
+    fn border_width(layer: Ref, width: f64)
+    @objc("setBorderColor:")
+    fn border(layer: Ref, color: Ref)
+    @objc("CGColor")
+    fn cg(color: Ref) -> Ref
+    @objc("colorWithSRGBRed:green:blue:alpha:")
+    fn rgb(cls: Ref, red: f64, green: f64, blue: f64, alpha: f64) -> Ref
+    @objc("setHidden:")
+    fn hide_view(view: Ref, hidden: bool)
+    @objc_class("NSImageView")
+    fn image_view() -> Ref
+    @objc("setImage:")
+    fn image(view: Ref, image: Option<Ref>)
+    @objc("setImageScaling:")
+    fn scaling(view: Ref, mode: u64)
     @objc("length")
     fn length(text: Ref) -> u64
     @objc("stringWithUTF8String:")
@@ -88,44 +132,128 @@ priv fn text(value: std.ffi.CStr) -> Ref needs { UI } {
     UI.utf8(UI.string_class(), value)
 }
 
-priv struct Panel { window: Ref, rows: Vec<Ref> }
+@derive(Copy)
+priv struct Tile { cache_key: Ref, view: Ref, icon: Ref, name: Ref, title: Ref, preview: Ref }
+priv struct Panel { window: Ref, tiles: Vec<Tile> }
 
-priv fn make_panel() -> Panel needs { UI } {
+priv fn color(r: f64, g: f64, b: f64) -> Ref needs { UI } {
+    UI.rgb(UI.color(), r, g, b, 1.0)
+}
+
+priv fn rounded(view: Ref, radius: f64) -> Ref needs { UI } {
+    UI.backed(view, true)
+    let layer = UI.layer(view)
+    UI.radius(layer, radius)
+    UI.clip(layer, true)
+    layer
+}
+
+priv fn label(parent: Ref, font: Ref, tint: Ref) -> Ref needs { UI } {
+    let field = UI.label(UI.field(), text(c""))
+    UI.set_font(field, font)
+    UI.tint(field, tint)
+    UI.truncate(field, 5)
+    UI.add(parent, field)
+    field
+}
+
+priv fn make_panel() -> Panel needs { UI, Access } {
     let window = UI.create(UI.panel())
     UI.style(window, 128)
     UI.auto_hide(window, false)
     UI.level(window, 25)
     UI.ignore(window, true)
-    let rows = Vec<Ref>.new()
-    for _ in 0..10 {
-        let row = UI.label(UI.field(), text(c""))
-        UI.truncate(row, 4)
-        UI.add(UI.content(window), row)
-        rows.push(row)
+    UI.opaque(window, false)
+    UI.background(window, UI.clear(UI.color()))
+    let root = UI.content(window)
+    let layer = rounded(root, 12.0)
+    UI.background(layer, UI.cg(color(0.12, 0.12, 0.125)))
+    UI.border_width(layer, 1.0)
+    UI.border(layer, UI.cg(color(0.21, 0.21, 0.22)))
+    let tiles = Vec<Tile>.new()
+    for index in 0..8 {
+        let cache_key = UI.number(Access.number_class(), index.to_i32())
+        let view = UI.create(UI.view())
+        let _ = rounded(view, 10.0)
+        UI.add(root, view)
+        let icon = UI.create(UI.image_view())
+        UI.add(view, icon)
+        let name = label(view, UI.regular(UI.font(), 16.0), color(0.94, 0.94, 0.95))
+        let title = label(view, UI.regular(UI.font(), 14.0), color(0.69, 0.69, 0.71))
+        let preview = UI.create(UI.image_view())
+        UI.scaling(preview, 3)
+        let _ = rounded(preview, 7.0)
+        UI.add(view, preview)
+        tiles.push(Tile { cache_key, view, icon, name, title, preview })
     }
-    Panel { window, rows }
+    Panel { window, tiles }
 }
 
-priv fn present(panel: Panel, list: Vec<Window>, selected: u64) needs { UI } {
-    let count = if list.len() < panel.rows.len() { list.len() } else { panel.rows.len() }
-    let first = selected / count * count
-    let height = 24.0 + count.to_f64() * 34.0
-    UI.frame(panel.window, Rect { x: 0.0, y: 0.0, width: 480.0, height }, false)
-    UI.center(panel.window)
-    for i in 0..count {
-        let row = panel.rows[i]
-        let index = first + i
-        UI.position(row, Rect { x: 18.0, y: height - 40.0 - i.to_f64() * 34.0, width: 444.0, height: 22.0 })
-        if index >= list.len() {
-            UI.text(row, text(c""))
+priv fn highlight(panel: Panel, selected: u64) needs { UI } {
+    for i in 0..panel.tiles.len() {
+        let layer = UI.layer(panel.tiles[i].view)
+        let active = i == selected % panel.tiles.len()
+        let fill = if active { color(0.115, 0.26, 0.46) } else { color(0.12, 0.12, 0.125) }
+        let edge = if active { color(0.04, 0.49, 1.0) } else { color(0.20, 0.20, 0.21) }
+        UI.background(layer, UI.cg(fill))
+        UI.border(layer, UI.cg(edge))
+        UI.border_width(layer, if active { 3.0 } else { 1.5 })
+    }
+    UI.flush(UI.transaction())
+}
+
+priv fn populate(tile: Tile, choice: Choice, rect: Rect) needs { UI } {
+    UI.hide_view(tile.view, false)
+    UI.position(tile.view, rect)
+    let w = rect.width
+    let h = rect.height
+    let app = match choice { .Visible(window) => window.app, .Application(process) => process }
+    let icon = UI.icon(app)
+    UI.image(tile.icon, icon)
+    UI.position(tile.icon, Rect { x: 8.0, y: h - 42.0, width: 32.0, height: 32.0 })
+    UI.position(tile.name, Rect { x: 44.0, y: h - 28.0, width: w - 54.0, height: 21.0 })
+    UI.position(tile.title, Rect { x: 44.0, y: h - 45.0, width: w - 54.0, height: 19.0 })
+    UI.text(tile.name, UI.name(app) ?? text(c"Application"))
+    match choice {
+        .Visible(window) => {
+            UI.set_font(tile.title, UI.regular(UI.font(), 14.0))
+            UI.text(tile.title, window.title)
+        }
+        .Application(_) => {
+            UI.set_font(tile.title, UI.convert(UI.fonts(UI.font_manager()), UI.regular(UI.font(), 14.0), 1))
+            UI.text(tile.title, text(c"No Visible Windows"))
+        }
+    }
+    let size = (h - 60.0) * 0.72
+    UI.position(tile.preview, Rect { x: (w - size) / 2.0, y: (h - 44.0 - size) / 2.0, width: size, height: size })
+    UI.image(tile.preview, icon)
+}
+
+priv fn present(panel: Panel, list: Vec<Choice>, selected: u64) needs { UI } {
+    let screen = UI.bounds(UI.screen(UI.screen_class()))
+    let columns = if list.len() < 4 { list.len() } else { 4 }
+    let rows: u64 = if list.len() > 4 { 2 } else { 1 }
+    let available = (screen.width * 0.91 - 10.0) / columns.to_f64() - 16.0
+    let max_height = (screen.height * 0.90 - 10.0) / rows.to_f64() - 16.0
+    let w = if available < 396.0 { available } else { 396.0 }
+    let h = if w * 0.75 < max_height { w * 0.75 } else { max_height }
+    let width = (w + 16.0) * columns.to_f64() + 10.0
+    let height = (h + 16.0) * rows.to_f64() + 10.0
+    let x = screen.x + (screen.width - width) / 2.0
+    let y = screen.y + (screen.height - height) / 2.0
+    UI.frame(panel.window, Rect { x, y, width, height }, false)
+    let first = selected / panel.tiles.len() * panel.tiles.len()
+    for i in 0..panel.tiles.len() {
+        let tile = panel.tiles[i]
+        if first + i >= list.len() {
+            UI.hide_view(tile.view, true)
             continue
         }
-        let active = index == selected
-        UI.set_font(row, if active { UI.bold(UI.font(), 16.0) } else { UI.regular(UI.font(), 16.0) })
-        UI.tint(row, if active { UI.accent(UI.color()) } else { UI.normal(UI.color()) })
-        let prefix = if active { text(c"›   ") } else { text(c"    ") }
-        UI.text(row, UI.append(prefix, list[index].name))
+        let left = 13.0 + (i % columns).to_f64() * (w + 16.0)
+        let bottom = height - 13.0 - h - (i / columns).to_f64() * (h + 16.0)
+        populate(tile, list[first + i], Rect { x: left, y: bottom, width: w, height: h })
     }
+    highlight(panel, selected)
     UI.show(panel.window)
     UI.display(panel.window)
     UI.flush(UI.transaction())

@@ -50,41 +50,58 @@ priv fn receive(timeout: f64) -> Input needs { Keys } {
     .Other
 }
 
-priv fn cycle(panel: Panel, initial: Input) needs { Mac, UI, Access, Keys, std.sys.Stdio } {
-    let list = snapshot()
+priv fn choose(panel: Panel, list: Vec<Choice>, initial: u64) -> Option<u64> needs { UI, Capture, objc.BlockSys, Mac, Keys } {
+    let selected = initial
+    while (Keys.flags(0) & 0x80000) != 0 {
+        let page = start_page(panel, list, selected)
+        defer Capture.release(page.cache)
+        while (Keys.flags(0) & 0x80000) != 0 {
+            let pool = UI.pool()
+            defer UI.drain(pool)
+            update_page(mut page, panel, list)
+            match receive(0.005) {
+                .Cancel | .Failed => return .None
+                .Forward => selected = (selected + 1) % list.len()
+                .Backward => selected = (selected + list.len() - 1) % list.len()
+                .Other => continue
+            }
+            if selected < page.first || selected >= page.first + panel.tiles.len() { break }
+            highlight(panel, selected)
+        }
+    }
+    .Some(selected)
+}
+
+priv fn cycle(panel: Panel, initial: Input) needs { Menu, Mac, UI, Access, Keys, Capture, objc.BlockSys, std.sys.Stdio } {
+    let list = choices(snapshot())
     if list.len() < 2 { return }
     let selected = if initial is .Backward { list.len() - 1 } else { 1 }
     let cancel = bind_key(53, 2048, 3)
     defer unbind(cancel)
     let opened = std.perf.now_ns()
-    let visible = false
-    while (Keys.flags(0) & 0x80000) != 0 {
-        let pool = UI.pool()
-        defer UI.drain(pool)
-        if !visible && std.perf.now_ns() - opened >= 80000000 {
-            present(panel, list, selected)
-            visible = true
-        }
+    while (Keys.flags(0) & 0x80000) != 0 && std.perf.now_ns() - opened < 80000000 {
         match receive(0.005) {
-            .Cancel | .Failed => {
-                UI.hide(panel.window, .None)
-                return
-            }
+            .Cancel | .Failed => return
             .Forward => selected = (selected + 1) % list.len()
             .Backward => selected = (selected + list.len() - 1) % list.len()
             .Other => continue
         }
-        if visible { present(panel, list, selected) }
     }
-    if visible { UI.hide(panel.window, .None) }
-    if selected != 0 && !focus(list[selected]) { std.sys.Stdio.eprintln("Cannot focus this window.") }
+    if (Keys.flags(0) & 0x80000) != 0 {
+        let choice = choose(panel, list, selected)
+        UI.hide(panel.window, .None)
+        for tile in panel.tiles { UI.image(tile.preview, .None) }
+        let .Some(index) = choice else { return }
+        selected = index
+    }
+    if selected != 0 && !select_choice(list[selected]) { std.sys.Stdio.eprintln("Cannot focus this window.") }
 }
 
-priv fn run() -> u8 needs { Menu, Mac, UI, Access, Keys, std.sys.Stdio } {
+priv fn run() -> u8 needs { Menu, Mac, UI, Access, Keys, Capture, objc.BlockSys, std.sys.Stdio } {
     let app = UI.shared(UI.application())
     let _ = UI.policy(app, 1)
     UI.launch(app)
-    let settings = settings_action()
+    let settings = settings_action(text(c"x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"))
     let status = status_menu(app, settings)
     if !wait_for_access(app, settings) { return 1 }
     let forward = bind_key(48, 2048, 1)

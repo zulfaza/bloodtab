@@ -1,0 +1,12 @@
+namespace objc
+
+@repr(transparent) pub linear struct OnceBlock<Sig> { priv raw: u64 }
+
+pub extern service BlockSys {
+    fn release_raw(ptr: u64) = "_Block_release"
+}
+
+pub fn once_block_release<Sig>(move block: OnceBlock<Sig>) needs { BlockSys } {
+    let OnceBlock { raw } = block
+    BlockSys.release_raw(raw)
+}
