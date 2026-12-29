@@ -52,6 +52,12 @@ priv extern service Capture {
     fn manager() -> Ref
     @objc("captureImageWithFilter:configuration:completionHandler:")
     fn capture(cls: Ref, filter: Ref, config: Ref, block: objc.OnceBlock<fn(Option<Ref>, Option<Ref>) -> ()>)
+    @objc("setIgnoreShadows:")
+    fn ignore_shadows(config: Ref, ignore: bool)
+    @objc("captureScreenshotWithFilter:configuration:completionHandler:")
+    fn screenshot(cls: Ref, filter: Ref, config: Ref, block: objc.OnceBlock<fn(Option<Ref>, Option<Ref>) -> ()>)
+    @objc("sdrImage")
+    fn picture(output: Ref) -> Option<Ref>
     @objc_class("NSImage")
     fn image_class() -> Ref
     @objc("initWithCGImage:size:")
@@ -67,6 +73,17 @@ priv fn save_result(cache: Ref, key: Ref) -> objc.OnceBlock<fn(Option<Ref>, Opti
     let _ = Capture.retain(key)
     Capture.callback { value, _ =>
         if value is .Some(content) { Capture.store(cache, content, key) }
+        Capture.release(key)
+        Capture.release(cache)
+        wake()
+    }
+}
+
+priv fn save_screenshot(cache: Ref, key: Ref) -> objc.OnceBlock<fn(Option<Ref>, Option<Ref>) -> ()> needs { Capture, Keys, UI, Menu } {
+    let _ = Capture.retain(cache)
+    let _ = Capture.retain(key)
+    Capture.callback { output, _ =>
+        if output is .Some(result) && Capture.picture(result) is .Some(picture) { Capture.store(cache, picture, key) }
         Capture.release(key)
         Capture.release(cache)
         wake()
@@ -234,15 +251,23 @@ priv fn request_image(request: Request) -> Preview needs { UI, Capture, Keys, Me
     let size = Size { width: frame.width * scale, height: frame.height * scale }
     let filter = Capture.filter(Capture.alloc(Capture.filter_class()), window)
     defer Capture.release(filter)
-    let config = UI.create(Capture.config())
+    let modern = UI.find_class(text(c"SCScreenshotConfiguration"))
+    let config = UI.create(modern ?? Capture.config())
     defer Capture.release(config)
     Capture.width(config, (size.width * 2.0).to_u64())
     Capture.height(config, (size.height * 2.0).to_u64())
     Capture.cursor(config, false)
-    Capture.ignore_shadow(config, true)
-    let block = save_result(cache, tile.cache_key)
-    Capture.capture(Capture.manager(), filter, config, block)
-    objc.once_block_release(move block)
+    if modern is .Some(_) {
+        Capture.ignore_shadows(config, true)
+        let block = save_screenshot(cache, tile.cache_key)
+        Capture.screenshot(Capture.manager(), filter, config, block)
+        objc.once_block_release(move block)
+    } else {
+        Capture.ignore_shadow(config, true)
+        let block = save_result(cache, tile.cache_key)
+        Capture.capture(Capture.manager(), filter, config, block)
+        objc.once_block_release(move block)
+    }
     Preview { key: tile.cache_key, index, size, header }
 }
 
