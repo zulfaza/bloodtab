@@ -116,19 +116,19 @@ To compare BloodTab, AltTab, and DockDoor:
 
 The script measures app size and 5 seconds of idle CPU for each main process. It then runs 10 trials to measure peak memory, time to open, and CPU time. Repeat the run if it reports a miss.
 
-These results are from one Mac (Apple M4, macOS 27.3.1, 29 December 2026). AltTab and DockDoor values are the middle of two medians from two runs in opposite app order. BloodTab values are the middle of three medians from separate later runs on the same day with BloodTab only.
+These results are from one Mac (Apple M4, macOS 27.3.1, 29 December 2026). AltTab and DockDoor values are the middle of two medians from two runs in opposite app order. BloodTab values are the middle of three medians from separate later runs on the same day with BloodTab only. They are for the version after 0.4.1, which is not released yet.
 
-The CPU time row is newer. Each value is the middle of two medians. The BloodTab value is for the version after 0.2.1, which is not released yet. BloodTab 0.2.1 uses 52 ms in the same test. BloodTab and AltTab did not run at the same time. With all three apps open, both use 33 ms, because AltTab reads the accessibility data of BloodTab. The DockDoor values are from the runs with all three apps.
+The AltTab and DockDoor values for CPU time are the middle of two medians. BloodTab and AltTab did not run at the same time. In an earlier test with all three apps open, both used 33 ms, because AltTab reads the accessibility data of BloodTab. The DockDoor values are from the runs with all three apps.
 
-| | BloodTab 0.2.1 | AltTab 11.12.0 | DockDoor 1.42.8b2 |
+| | BloodTab | AltTab 11.12.0 | DockDoor 1.42.8b2 |
 | --- | --- | --- | --- |
 | App size | 0.8 MiB | 12 MiB | 40 MiB |
-| Peak memory | 50 MiB | 72 MiB | 75 MiB |
+| Peak memory | 48 MiB | 72 MiB | 75 MiB |
 | Idle CPU | 0.0% | 0.1% | 0.4% |
-| Time to open | 56 ms | 126 ms | 190 ms |
-| CPU time for each use | 23 ms | 32 ms | 90 ms |
+| Time to open | 113 ms | 126 ms | 190 ms |
+| CPU time for each use | 20 ms | 32 ms | 90 ms |
 
-AltTab waits 100 ms by default before it opens. With this delay set to 0, AltTab opened in 25 ms.
+BloodTab and AltTab wait 100 ms by default before they open. With this delay set to 0, AltTab opened in 25 ms.
 
 ## Inspiration
 
