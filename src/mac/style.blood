@@ -125,8 +125,8 @@ priv struct Style {
 
 priv fn default_numbers() -> Vec<(Setting, f64)> {
     [
-        (Setting.PreviewWidth, 380.0)
-        (Setting.PreviewHeight, 237.5)
+        (Setting.PreviewWidth, 300.0)
+        (Setting.PreviewHeight, 187.5)
         (Setting.LockAspectRatio, 1.0)
         (Setting.MaxColumns, 4.0)
         (Setting.Background, 0.0)
