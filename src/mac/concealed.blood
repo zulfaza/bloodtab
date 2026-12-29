@@ -3,7 +3,10 @@ namespace bloodtab
 @derive(Copy)
 priv enum Concealment { Minimized, Hidden }
 
-priv struct Scan { cache: Ref, pending: Vec<Ref>, found: Vec<Choice>, source: Source, filters: Filters }
+@derive(Copy)
+priv struct ScannedApp { app: Ref, pid: i32 }
+
+priv struct Scan { cache: Ref, apps: Ref, pending: Vec<ScannedApp>, found: Vec<Choice>, source: Source, filters: Filters }
 
 priv fn read_attribute(element: Ref, name: std.ffi.CStr) -> Option<Ref> needs { Mac, Access } {
     let field = key(name)
@@ -65,28 +68,27 @@ priv fn scan_app(cache: Ref, pid: i32, hidden: bool) needs { Capture, Keys, Menu
     objc.once_block_release(move block)
 }
 
-priv fn start_scan(source: Source) -> Scan needs { Capture, Mac, Access, UI, Updates, Form, Prefs, Matching, Menu, Keys, objc.BlockSys } {
-    let scan = Scan { cache: UI.create(Capture.cache_class()), pending: Vec<Ref>.new(), found: Vec<Choice>.new(), source, filters: load_filters(source) }
-    let apps = Mac.apps(Menu.workspace(Menu.workspace_class()))
+priv fn start_scan(source: Source, apps: Ref) -> Scan needs { Capture, Mac, Access, UI, Updates, Form, Prefs, Matching, Menu, Keys, objc.BlockSys } {
+    let scan = Scan { cache: UI.create(Capture.cache_class()), apps, pending: Vec<ScannedApp>.new(), found: Vec<Choice>.new(), source, filters: load_filters(source) }
     for i in 0..Mac.count(apps) {
         let app = Mac.item(apps, i)
         let pid = Mac.pid(app)
-        if Mac.policy(app) != 0 || (source is .App(only) && only != pid) { continue }
-        scan.pending.push(app)
+        if Mac.terminated(app) || Mac.policy(app) != 0 || (source is .App(only) && only != pid) { continue }
+        scan.pending.push(ScannedApp { app, pid })
         scan_app(scan.cache, pid, UI.hidden(app))
     }
     scan
 }
 
-priv fn scan_result(scan: Scan, app: Ref) -> Option<Ref> needs { Capture, Mac, Access, UI } {
-    Capture.get(scan.cache, UI.number(Access.number_class(), Mac.pid(app)))
+priv fn scan_result(scan: Scan, pid: i32) -> Option<Ref> needs { Capture, Access, UI } {
+    Capture.get(scan.cache, UI.number(Access.number_class(), pid))
 }
 
 priv fn has_result(mut scan: Scan) -> bool needs { Capture, Mac, Access, UI } {
     let i = scan.pending.len()
     while i > 0 {
         i -= 1
-        let .Some(entries) = scan_result(scan, scan.pending[i]) else { continue }
+        let .Some(entries) = scan_result(scan, scan.pending[i].pid) else { continue }
         if Mac.count(entries) > 0 { return true }
         let _ = scan.pending.try_remove(i)
     }
@@ -98,12 +100,12 @@ priv fn collect_results(mut scan: Scan) -> bool needs { Capture, Mac, Access, UI
     let i = scan.pending.len()
     while i > 0 {
         i -= 1
-        let app = scan.pending[i]
-        let .Some(entries) = scan_result(scan, app) else { continue }
+        let ScannedApp { app, pid } = scan.pending[i]
+        let .Some(entries) = scan_result(scan, pid) else { continue }
         for j in 0..Mac.count(entries) {
             let entry = Mac.item(entries, j)
             let .Some(id) = integer(entry, text(c"id")) else { continue }
-            let window = Window { pid: Mac.pid(app), id: id.to_u32(), app, title: Mac.value(entry, text(c"title")) }
+            let window = Window { pid, id: id.to_u32(), app, title: Mac.value(entry, text(c"title")) }
             let minimized = integer(entry, text(c"minimized")) == .Some(1)
             if !has_window(scan.found, window.id) {
                 scan.found.push(.Concealed { window, state: if minimized { .Minimized } else { .Hidden } })

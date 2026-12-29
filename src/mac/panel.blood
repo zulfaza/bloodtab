@@ -163,6 +163,7 @@ priv struct Tile { cache_key: Ref, title_key: Ref, view: Ref, icon: Ref, name: R
 priv struct Panel {
     previews: Ref
     icons: Ref
+    apps: Ref
     window: Ref
     root: Ref
     blur: Ref
@@ -200,7 +201,7 @@ priv fn label(parent: Ref, font: Ref, tint: Ref) -> Ref needs { UI } {
     field
 }
 
-priv fn make_panel() -> Panel needs { UI, Access, Prefs, Capture } {
+priv fn make_panel() -> Panel needs { Mac, Menu, UI, Access, Prefs, Capture } {
     let window = UI.create(UI.panel())
     UI.style(window, 128)
     UI.auto_hide(window, false)
@@ -215,7 +216,7 @@ priv fn make_panel() -> Panel needs { UI, Access, Prefs, Capture } {
     make_grid(window, root)
 }
 
-priv fn make_grid(window: Ref, root: Ref) -> Panel needs { UI, Access, Prefs, Capture } {
+priv fn make_grid(window: Ref, root: Ref) -> Panel needs { Mac, Menu, UI, Access, Prefs, Capture } {
     UI.border_width(rounded(root, 12.0), 1.0)
     let blur = UI.create(UI.blur())
     UI.material(blur, 13)
@@ -253,7 +254,7 @@ priv fn make_grid(window: Ref, root: Ref) -> Panel needs { UI, Access, Prefs, Ca
     Capture.limit(previews, 16)
     let icons = UI.create(Capture.cache_class())
     Capture.limit(icons, 64)
-    Panel { previews, icons, window, root, blur, glass, shade, tiles, style: load_style() }
+    Panel { previews, icons, apps: make_app_cache(), window, root, blur, glass, shade, tiles, style: load_style() }
 }
 
 priv fn apply_style(mut panel: Panel, move next: Style) needs { UI } {
