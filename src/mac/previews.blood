@@ -6,6 +6,7 @@ priv extern service Capture {
     fn queue(priority: i64, flags: u64) -> Ref = "dispatch_get_global_queue"
     fn submit(queue: Ref, block: objc.OnceBlock<fn() -> ()>) = "dispatch_async"
     fn allowed() -> bool = "CGPreflightScreenCaptureAccess"
+    fn request_access() -> bool = "CGRequestScreenCaptureAccess"
     @objc_class("SCShareableContent")
     fn content_class() -> Ref
     @objc_block("once")
