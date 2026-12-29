@@ -109,11 +109,14 @@ struct App {
 
 guard CGPreflightPostEventAccess() else { fatalError("Enable Accessibility for this terminal.") }
 print("Allocated KiB")
-let apps = [
-    App("BloodTab", 58, .maskAlternate),
-    App("DockDoor", 55, .maskCommand),
-    App("AltTab", 59, .maskControl),
+let names = CommandLine.arguments.dropFirst()
+let shortcuts: [(name: String, modifier: CGKeyCode, flag: CGEventFlags)] = [
+    ("BloodTab", 58, .maskAlternate),
+    ("DockDoor", 55, .maskCommand),
+    ("AltTab", 59, .maskControl),
 ]
+let apps = shortcuts.filter { names.isEmpty || names.contains($0.name) }
+    .map { App($0.name, $0.modifier, $0.flag) }
 print("Do not use the keyboard or mouse during the run.")
 let idle = apps.map { Usage($0.pid) }
 let start = CACurrentMediaTime()
