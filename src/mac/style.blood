@@ -15,6 +15,8 @@ priv extern service Prefs {
     fn enabled(prefs: Ref, key: Ref) -> bool
     @objc("dataForKey:")
     fn data(prefs: Ref, key: Ref) -> Option<Ref>
+    @objc("removeObjectForKey:")
+    fn remove(prefs: Ref, key: Ref)
     @objc("stringForKey:")
     fn string(prefs: Ref, key: Ref) -> Option<Ref>
     @objc_class("NSMutableDictionary")
@@ -61,6 +63,9 @@ priv enum Setting {
     ShortcutKey
     ShortcutModifiers
     ShortcutLabel
+    BackKey
+    BackShift
+    BackName
 }
 
 priv fn setting_key(setting: Setting) -> Ref needs { UI } {
@@ -83,6 +88,9 @@ priv fn setting_key(setting: Setting) -> Ref needs { UI } {
         .ShortcutKey => c"shortcutKey"
         .ShortcutModifiers => c"shortcutModifiers"
         .ShortcutLabel => c"shortcutLabel"
+        .BackKey => c"backKey"
+        .BackShift => c"backShift"
+        .BackName => c"backName"
     })
 }
 

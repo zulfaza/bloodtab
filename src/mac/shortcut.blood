@@ -5,10 +5,12 @@ priv extern service Typing {
     fn code(event: Ref) -> u16
     @objc("modifierFlags")
     fn modifiers(event: Ref) -> u64
-    @objc("charactersIgnoringModifiers")
-    fn characters(event: Ref) -> Ref
+    @objc("charactersByApplyingModifiers:")
+    fn characters(event: Ref, modifiers: u64) -> Option<Ref>
     @objc("uppercaseString")
     fn uppercase(value: Ref) -> Ref
+    @objc("substringFromIndex:")
+    fn suffix(value: Ref, start: u64) -> Ref
 }
 
 @derive(Copy)
@@ -18,7 +20,10 @@ priv struct Shortcut { code: u32, held: u64, label: Ref }
 priv enum Shortcuts { Pending, Blocked, Active { forward: Ref, backward: Ref } }
 
 @derive(Copy)
-priv enum Typed { Accepted(Shortcut), Cancelled, NoModifier, HasShift }
+priv enum Back { ShiftedShortcut, Key { code: u32, shift: bool, name: Ref } }
+
+@derive(Copy)
+priv enum Typed<T> { Accepted(T), Rejected(std.ffi.CStr) }
 
 priv fn default_shortcut() -> Shortcut needs { UI } {
     Shortcut { code: 48, held: 0x80000, label: text(c"⌥⇥") }
@@ -42,6 +47,47 @@ priv fn save_shortcut(shortcut: Shortcut) needs { UI, Prefs, Access } {
     Prefs.put(prefs, shortcut.label, setting_key(.ShortcutLabel))
 }
 
+priv fn load_back(shortcut: Shortcut) -> Back needs { UI, Prefs } {
+    let prefs = Prefs.shared(Prefs.class())
+    let .Some(name) = Prefs.string(prefs, setting_key(.BackName)) else { return .ShiftedShortcut }
+    let code = Prefs.integer(prefs, setting_key(.BackKey))
+    if code < 0 || code > 127 || code.to_u32() == shortcut.code { return .ShiftedShortcut }
+    .Key { code: code.to_u32(), shift: Prefs.enabled(prefs, setting_key(.BackShift)), name }
+}
+
+priv fn save_back(back: Back) needs { UI, Prefs, Access } {
+    let prefs = Prefs.shared(Prefs.class())
+    match back {
+        .ShiftedShortcut => {
+            Prefs.remove(prefs, setting_key(.BackKey))
+            Prefs.remove(prefs, setting_key(.BackShift))
+            Prefs.remove(prefs, setting_key(.BackName))
+        }
+        .Key { code, shift, name } => {
+            Prefs.put(prefs, UI.number(Access.number_class(), code.to_i32()), setting_key(.BackKey))
+            Prefs.put(prefs, Access.boolean(Access.number_class(), shift), setting_key(.BackShift))
+            Prefs.put(prefs, name, setting_key(.BackName))
+        }
+    }
+}
+
+priv fn modifier_label(modifiers: u64) -> Ref needs { UI, Form } {
+    let label = text(c"")
+    if (modifiers & 0x40000) != 0 { label = Form.append(label, text(c"⌃")) }
+    if (modifiers & 0x80000) != 0 { label = Form.append(label, text(c"⌥")) }
+    if (modifiers & 0x20000) != 0 { label = Form.append(label, text(c"⇧")) }
+    if (modifiers & 0x100000) != 0 { label = Form.append(label, text(c"⌘")) }
+    label
+}
+
+priv fn back_label(shortcut: Shortcut, back: Back) -> Ref needs { UI, Form, Typing } {
+    let shifted = modifier_label(shortcut.held | 0x20000)
+    match back {
+        .ShiftedShortcut => Form.append(shifted, Typing.suffix(shortcut.label, UI.length(modifier_label(shortcut.held))))
+        .Key { shift, name, .. } => Form.append(if shift { shifted } else { modifier_label(shortcut.held) }, name)
+    }
+}
+
 priv fn carbon_flags(held: u64) -> u32 {
     let command: u32 = if (held & 0x100000) != 0 { 256 } else { 0 }
     let option: u32 = if (held & 0x80000) != 0 { 2048 } else { 0 }
@@ -49,10 +95,14 @@ priv fn carbon_flags(held: u64) -> u32 {
     command | option | control
 }
 
-priv fn bind_shortcut(shortcut: Shortcut) -> Shortcuts needs { Keys } {
+priv fn bind_shortcut(shortcut: Shortcut, back: Back) -> Shortcuts needs { Keys } {
     let flags = carbon_flags(shortcut.held)
     let .Some(forward) = bind_key(shortcut.code, flags, 1) else { return .Blocked }
-    let .Some(backward) = bind_key(shortcut.code, flags | 512, 2) else {
+    let backward_key = match back {
+        .ShiftedShortcut => bind_key(shortcut.code, flags | 512, 2)
+        .Key { code, shift, .. } => bind_key(code, if shift { flags | 512 } else { flags }, 2)
+    }
+    let .Some(backward) = backward_key else {
         unbind(.Some(forward))
         return .Blocked
     }
@@ -98,60 +148,80 @@ priv fn key_label(event: Ref) -> Ref needs { UI, Typing } {
     }
     match name {
         .Some(value) => text(value)
-        .None => Typing.uppercase(Typing.characters(event))
+        .None => Typing.uppercase(Typing.characters(event, 0) ?? text(c"?"))
     }
 }
 
-priv fn read_shortcut(event: Ref) -> Typed needs { UI, Form, Typing } {
-    if Typing.code(event) == 53 { return .Cancelled }
+priv fn read_shortcut(event: Ref) -> Typed<Shortcut> needs { UI, Form, Typing } {
     let modifiers = Typing.modifiers(event)
-    if (modifiers & 0x20000) != 0 { return .HasShift }
+    if (modifiers & 0x20000) != 0 { return .Rejected(c"Do not use ⇧ in this shortcut.") }
     let held = modifiers & 0x1c0000
-    if held == 0 { return .NoModifier }
-    let label = text(c"")
-    if (held & 0x40000) != 0 { label = Form.append(label, text(c"⌃")) }
-    if (held & 0x80000) != 0 { label = Form.append(label, text(c"⌥")) }
-    if (held & 0x100000) != 0 { label = Form.append(label, text(c"⌘")) }
-    .Accepted(Shortcut { code: Typing.code(event).to_u32(), held, label: Form.append(label, key_label(event)) })
+    if held == 0 { return .Rejected(c"Hold ⌘, ⌥ or ⌃ and press a key.") }
+    .Accepted(Shortcut { code: Typing.code(event).to_u32(), held, label: Form.append(modifier_label(held), key_label(event)) })
 }
 
-priv fn type_shortcut(settings: SettingsWindow) -> Option<Shortcut> needs { UI, Form, Keys, Typing } {
+priv fn read_back(event: Ref, shortcut: Shortcut) -> Typed<Back> needs { UI, Typing } {
+    let modifiers = Typing.modifiers(event)
+    let held = modifiers & 0x1c0000
+    if held != 0 && held != shortcut.held { return .Rejected(c"Hold the same keys as for Switch windows, or no keys.") }
+    let code = Typing.code(event).to_u32()
+    let shift = (modifiers & 0x20000) != 0
+    if code != shortcut.code { return .Accepted(.Key { code, shift, name: key_label(event) }) }
+    if shift { .Accepted(.ShiftedShortcut) } else { .Rejected(c"This key goes forward. Add ⇧ or use a different key.") }
+}
+
+priv fn type_key(settings: SettingsWindow) -> Option<Ref> needs { UI, Form, Keys, Typing } {
     let app = UI.shared(UI.application())
     while Form.is_active(app) && Form.is_key(settings.window) {
         let .Some(event) = next_event(.Seconds(0.25)) else { continue }
-        if Keys.event_type(event) == 1 {
-            Keys.send(app, event)
-            return .None
+        if Keys.event_type(event) == 10 {
+            return if Typing.code(event) == 53 { .None } else { .Some(event) }
         }
-        if Keys.event_type(event) != 10 {
-            Keys.send(app, event)
-            continue
-        }
-        match read_shortcut(event) {
-            .Accepted(shortcut) => return .Some(shortcut)
-            .Cancelled => return .None
-            .NoModifier => UI.text(settings.note, text(c"Hold ⌘, ⌥ or ⌃ and press a key."))
-            .HasShift => UI.text(settings.note, text(c"Do not use ⇧. BloodTab uses it to go back."))
-        }
+        Keys.send(app, event)
+        if Keys.event_type(event) == 1 { return .None }
     }
     .None
+}
+
+priv fn is_available(shortcut: Shortcut, back: Back) -> bool needs { Keys } {
+    let trial = bind_shortcut(shortcut, back)
+    unbind_shortcut(trial)
+    !(trial is .Blocked)
 }
 
 priv fn record_shortcut(settings: SettingsWindow) needs { UI, Form, Prefs, Access, Menu, Keys, Typing } {
     Menu.title(settings.recorder, text(c"Type shortcut…"))
     UI.text(settings.note, text(c"Hold ⌘, ⌥ or ⌃ and press a key. Press Escape to cancel."))
-    let typed = type_shortcut(settings)
-    let .Some(shortcut) = typed else {
-        show_shortcut(settings)
-        return
+    while true {
+        let .Some(event) = type_key(settings) else { return }
+        match read_shortcut(event) {
+            .Accepted(shortcut) => {
+                if is_available(shortcut, load_back(shortcut)) {
+                    save_shortcut(shortcut)
+                    return
+                }
+                UI.text(settings.note, text(c"Another app uses that shortcut. Try a different one."))
+            }
+            .Rejected(reason) => UI.text(settings.note, text(reason))
+        }
     }
-    let trial = bind_shortcut(shortcut)
-    unbind_shortcut(trial)
-    if trial is .Blocked {
-        show_shortcut(settings)
-        UI.text(settings.note, text(c"Another app uses that shortcut. BloodTab kept the old one."))
-        return
+}
+
+priv fn record_back(settings: SettingsWindow) needs { UI, Form, Prefs, Access, Menu, Keys, Typing } {
+    let shortcut = load_shortcut()
+    Menu.title(settings.back_recorder, text(c"Type key…"))
+    UI.text(settings.note, text(c"Press a key, with or without ⇧. Press Escape to cancel."))
+    while true {
+        let .Some(event) = type_key(settings) else { return }
+        match read_back(event, shortcut) {
+            .Accepted(back) => {
+                if is_available(shortcut, back) {
+                    save_back(back)
+                    return
+                }
+                UI.text(settings.note, text(c"Another app uses that shortcut. Try a different one."))
+            }
+            .Rejected(reason) => UI.text(settings.note, text(reason))
+        }
     }
-    save_shortcut(shortcut)
-    show_shortcut(settings)
 }

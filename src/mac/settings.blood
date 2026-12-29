@@ -173,7 +173,10 @@ priv struct Card { title: std.ffi.CStr, rows: u64 }
 priv struct Pane { name: std.ffi.CStr, symbol: std.ffi.CStr, tint: Ref }
 
 @derive(Copy)
-priv struct SettingsWindow { window: Ref, recorder: Ref, note: Ref }
+priv struct SettingsWindow { window: Ref, recorder: Ref, back_recorder: Ref, note: Ref }
+
+@derive(Copy)
+priv struct RecorderRow { title: std.ffi.CStr, description: std.ffi.CStr, code: i64 }
 
 @derive(Copy)
 priv struct Slider { setting: Setting, label: std.ffi.CStr, min: f64, max: f64, percent: bool }
@@ -331,20 +334,26 @@ priv fn appearance_pane() -> Ref needs { UI, Form, Prefs } {
     scroll
 }
 
-priv fn shortcut_pane(app: Ref) -> (Ref, Ref, Ref) needs { UI, Form, Prefs, Menu } {
-    let sheet = new_sheet(420.0)
-    card(mut sheet, Card { title: c"Window switcher", rows: 1 })
-    row(mut sheet, c"Switch windows")
+priv fn recorder_row(mut sheet: Sheet, app: Ref, spec: RecorderRow) -> Ref needs { UI, Form, Menu } {
+    row(mut sheet, spec.title)
     let recorder = UI.create(Form.button_class())
     Form.bezel(recorder, 1)
-    Form.describe(recorder, text(c"Switch windows shortcut"))
-    Menu.target(recorder, input_action(app, 1))
+    Form.describe(recorder, text(spec.description))
+    Menu.target(recorder, input_action(app, spec.code))
     Form.action(recorder, Menu.selector(c"invoke"))
     UI.position(recorder, Rect { x: 324.0, y: sheet.y + 4.0, width: 144.0, height: 30.0 })
     UI.add(sheet.root, recorder)
+    recorder
+}
+
+priv fn shortcut_pane(app: Ref) -> (Ref, Ref, Ref, Ref) needs { UI, Form, Menu } {
+    let sheet = new_sheet(420.0)
+    card(mut sheet, Card { title: c"Window switcher", rows: 2 })
+    let recorder = recorder_row(mut sheet, app, RecorderRow { title: c"Switch windows", description: c"Switch windows shortcut", code: 1 })
+    let back_recorder = recorder_row(mut sheet, app, RecorderRow { title: c"Go back", description: c"Go back shortcut", code: 2 })
     let note = label(sheet.root, UI.regular(UI.font(), 11.0), Form.secondary(UI.color()))
     UI.position(note, Rect { x: 28.0, y: sheet.y - 24.0, width: 444.0, height: 16.0 })
-    (sheet.root, recorder, note)
+    (sheet.root, recorder, back_recorder, note)
 }
 
 priv fn pane_icon(pane: Pane) -> Ref needs { UI, Form, Capture, Menu } {
@@ -408,7 +417,7 @@ priv fn sidebar(list: Ref) -> Ref needs { UI, Form } {
     scroll
 }
 
-priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Menu, Capture } {
+priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Menu, Capture, Typing } {
     let window = UI.create(Form.window_class())
     UI.style(window, 32771)
     Form.release_on_close(window, false)
@@ -439,7 +448,7 @@ priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Menu,
     Form.tabs_type(tabs, 6)
     UI.position(tabs, Rect { x: 200.0, y: 0.0, width: 500.0, height: 420.0 })
     UI.add(root, tabs)
-    let (shortcuts, recorder, note) = shortcut_pane(app)
+    let (shortcuts, recorder, back_recorder, note) = shortcut_pane(app)
     let views = [shortcuts, appearance_pane()]
     for view in views {
         let tab = UI.create(Form.tab_class())
@@ -448,14 +457,16 @@ priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Menu,
     }
     Form.bind(tabs, text(c"selectedIndex"), list, text(c"selectionIndex"), .None)
     Form.center(window)
-    let settings = SettingsWindow { window, recorder, note }
-    show_shortcut(settings)
+    let settings = SettingsWindow { window, recorder, back_recorder, note }
+    show_shortcuts(settings)
     settings
 }
 
-priv fn show_shortcut(settings: SettingsWindow) needs { UI, Prefs, Menu } {
-    Menu.title(settings.recorder, load_shortcut().label)
-    UI.text(settings.note, text(c"Hold the shortcut to show the grid. Add ⇧ to go back."))
+priv fn show_shortcuts(settings: SettingsWindow) needs { UI, Form, Prefs, Menu, Typing } {
+    let shortcut = load_shortcut()
+    Menu.title(settings.recorder, shortcut.label)
+    Menu.title(settings.back_recorder, back_label(shortcut, load_back(shortcut)))
+    UI.text(settings.note, text(c"Hold the shortcut to show the grid. Go back selects the previous item."))
 }
 
 priv fn open_settings(window: Ref) needs { UI, Form, Menu } {

@@ -28,10 +28,12 @@ Click the drops icon → **Settings…** to change the shortcut and the grid. Bl
 
 | Section | Controls |
 | --- | --- |
-| Shortcuts | Shortcut that switches windows |
+| Shortcuts | Shortcut that switches windows, key that goes back |
 | Appearance | Background, theme, preview size, grid, tiles, selection, tile labels |
 
-To change the shortcut, click it and press the new keys. Use Command, Option or Control with one key. BloodTab uses Shift to go back, so you cannot include it. You cannot record a shortcut that macOS handles first, such as Command-Tab. BloodTab cannot always detect a shortcut that another app uses.
+To change the shortcut, click it and press the new keys. Use Command, Option or Control with one key. You cannot include Shift. You cannot record a shortcut that macOS handles first, such as Command-Tab. BloodTab cannot always detect a shortcut that another app uses.
+
+To change the key that goes back, click **Go back** and press a key, with or without Shift. BloodTab uses it together with the modifier keys of the main shortcut. The default is Shift with the main shortcut. To restore it, press Shift and the main key.
 
 BloodTab makes the tiles smaller if they do not fit on the screen.
 

@@ -30,7 +30,10 @@ priv extern service Keys {
 }
 
 @derive(Copy)
-priv enum Input { Forward, Backward, Cancel, Settings, Record, Other }
+priv enum Recorder { Switch, Back }
+
+@derive(Copy)
+priv enum Input { Forward, Backward, Cancel, Settings, Record(Recorder), Other }
 
 priv fn bind_key(code: u32, flags: u32, id: u32) -> Option<Ref> needs { Keys } {
     let handle: u64 = 0
@@ -56,7 +59,13 @@ priv fn next_event(wait: Wait) -> Option<Ref> needs { Keys, UI } {
 
 priv fn receive(wait: Wait) -> Input needs { Keys, UI } {
     let .Some(event) = next_event(wait) else { return .Other }
-    if Keys.event_type(event) == 15 { return if Keys.event_data(event) == 1 { .Record } else { .Settings } }
+    if Keys.event_type(event) == 15 {
+        return match Keys.event_data(event) {
+            1 => .Record(.Switch)
+            2 => .Record(.Back)
+            _ => .Settings
+        }
+    }
     if Keys.carbon(event) is .Some(raw) && Keys.category(raw) == 0x6b657962 && Keys.kind(raw) == 5 {
         let key = HotKey { signature: 0, id: 0 }
         if Keys.parameter(raw, 0x2d2d2d2d, 0x686b6964, 0, 8, 0, mut key) == 0 && key.signature == 0x42544142 {
@@ -108,7 +117,7 @@ priv fn choose(panel: Panel, list: Vec<Choice>, start: Start) -> Option<u64> nee
                 .Cancel => return .None
                 .Forward => selected = (selected + 1) % list.len()
                 .Backward => selected = (selected + list.len() - 1) % list.len()
-                .Settings | .Record | .Other => continue
+                .Settings | .Record(_) | .Other => continue
             }
             if selected < page.first || selected >= page.first + page_size(panel.style) { break }
             highlight(panel, selected)
@@ -130,7 +139,7 @@ priv fn cycle(mut panel: Panel, initial: Input) needs { Menu, Mac, UI, Prefs, Ac
             .Cancel => return
             .Forward => selected = (selected + 1) % list.len()
             .Backward => selected = (selected + list.len() - 1) % list.len()
-            .Settings | .Record | .Other => continue
+            .Settings | .Record(_) | .Other => continue
         }
     }
     if is_held(held) {
@@ -147,7 +156,7 @@ priv fn cycle(mut panel: Panel, initial: Input) needs { Menu, Mac, UI, Prefs, Ac
 priv fn start_shortcuts(status: Ref) -> Shortcuts needs { Menu, Mac, UI, Prefs, Form, Keys, std.sys.Stdio } {
     if !Mac.trusted() { return .Pending }
     let shortcut = load_shortcut()
-    let shortcuts = bind_shortcut(shortcut)
+    let shortcuts = bind_shortcut(shortcut, load_back(shortcut))
     if shortcuts is .Blocked {
         Menu.title(status, text(c"Shortcut in use. Change it in Settings."))
         std.sys.Stdio.eprintln("Cannot register the shortcut. Change it in Settings.")
@@ -176,10 +185,14 @@ priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Access, Keys, Typing, Ca
         match input {
             .Forward | .Backward => cycle(mut panel, input)
             .Settings => open_settings(settings.window)
-            .Record => {
+            .Record(recorder) => {
                 unbind_shortcut(shortcuts)
                 shortcuts = .Pending
-                record_shortcut(settings)
+                match recorder {
+                    .Switch => record_shortcut(settings)
+                    .Back => record_back(settings)
+                }
+                show_shortcuts(settings)
             }
             .Cancel | .Other => continue
         }
