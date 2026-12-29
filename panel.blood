@@ -6,8 +6,6 @@ priv struct Rect { x: f64, y: f64, width: f64, height: f64 }
 priv extern service UI {
     @objc("numberWithInt:")
     fn number(cls: Ref, n: i32) -> Ref
-    @objc("stringValue")
-    fn describe(number: Ref) -> Ref
     fn pool() -> Ref = "objc_autoreleasePoolPush"
     fn drain(pool: Ref) = "objc_autoreleasePoolPop"
     @objc_class("NSApplication")
@@ -74,8 +72,6 @@ priv extern service UI {
     fn color() -> Ref
     @objc("setTextColor:")
     fn tint(label: Ref, color: Ref)
-    @objc("stringByAppendingString:")
-    fn append(text: Ref, other: Ref) -> Ref
     @objc("stringWithString:")
     fn copy_string(cls: Ref, value: Ref) -> Ref
     @objc("localizedName")
@@ -116,6 +112,8 @@ priv extern service UI {
     fn hide_view(view: Ref, hidden: bool)
     @objc_class("NSImageView")
     fn image_view() -> Ref
+    @objc("image")
+    fn current_image(view: Ref) -> Option<Ref>
     @objc("setImage:")
     fn image(view: Ref, image: Option<Ref>)
     @objc("setImageScaling:")
@@ -133,7 +131,7 @@ priv fn text(value: std.ffi.CStr) -> Ref needs { UI } {
 }
 
 @derive(Copy)
-priv struct Tile { cache_key: Ref, view: Ref, icon: Ref, name: Ref, title: Ref, preview: Ref }
+priv struct Tile { cache_key: Ref, title_key: Ref, view: Ref, icon: Ref, name: Ref, title: Ref, preview: Ref }
 priv struct Panel { window: Ref, tiles: Vec<Tile> }
 
 priv fn color(r: f64, g: f64, b: f64) -> Ref needs { UI } {
@@ -172,6 +170,7 @@ priv fn make_panel() -> Panel needs { UI, Access } {
     UI.border(layer, UI.cg(color(0.21, 0.21, 0.22)))
     let tiles = Vec<Tile>.new()
     for index in 0..8 {
+        let title_key = UI.number(Access.number_class(), -1 - index.to_i32())
         let cache_key = UI.number(Access.number_class(), index.to_i32())
         let view = UI.create(UI.view())
         let _ = rounded(view, 10.0)
@@ -184,7 +183,7 @@ priv fn make_panel() -> Panel needs { UI, Access } {
         UI.scaling(preview, 3)
         let _ = rounded(preview, 7.0)
         UI.add(view, preview)
-        tiles.push(Tile { cache_key, view, icon, name, title, preview })
+        tiles.push(Tile { cache_key, title_key, view, icon, name, title, preview })
     }
     Panel { window, tiles }
 }
@@ -217,7 +216,7 @@ priv fn populate(tile: Tile, choice: Choice, rect: Rect) needs { UI } {
     match choice {
         .Visible(window) => {
             UI.set_font(tile.title, UI.regular(UI.font(), 14.0))
-            UI.text(tile.title, window.title)
+            UI.text(tile.title, window.title ?? text(c"Untitled"))
         }
         .Application(_) => {
             UI.set_font(tile.title, UI.convert(UI.fonts(UI.font_manager()), UI.regular(UI.font(), 14.0), 1))
@@ -226,10 +225,10 @@ priv fn populate(tile: Tile, choice: Choice, rect: Rect) needs { UI } {
     }
     let size = (h - 60.0) * 0.72
     UI.position(tile.preview, Rect { x: (w - size) / 2.0, y: (h - 44.0 - size) / 2.0, width: size, height: size })
-    UI.image(tile.preview, icon)
+    UI.image(tile.preview, if choice is .Application(_) { icon } else { .None })
 }
 
-priv fn present(panel: Panel, list: Vec<Choice>, selected: u64) needs { UI } {
+priv fn layout(panel: Panel, list: Vec<Choice>, selected: u64) needs { UI } {
     let screen = UI.bounds(UI.screen(UI.screen_class()))
     let columns = if list.len() < 4 { list.len() } else { 4 }
     let rows: u64 = if list.len() > 4 { 2 } else { 1 }
@@ -254,6 +253,9 @@ priv fn present(panel: Panel, list: Vec<Choice>, selected: u64) needs { UI } {
         populate(tile, list[first + i], Rect { x: left, y: bottom, width: w, height: h })
     }
     highlight(panel, selected)
+}
+
+priv fn reveal(panel: Panel) needs { UI } {
     UI.show(panel.window)
     UI.display(panel.window)
     UI.flush(UI.transaction())

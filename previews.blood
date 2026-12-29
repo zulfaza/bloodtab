@@ -1,6 +1,10 @@
 namespace bloodtab
 
 priv extern service Capture {
+    @objc_block("once")
+    fn worker(f: () -> ()) -> objc.OnceBlock<fn() -> ()>
+    fn queue(priority: i64, flags: u64) -> Ref = "dispatch_get_global_queue"
+    fn submit(queue: Ref, block: objc.OnceBlock<fn() -> ()>) = "dispatch_async"
     fn allowed() -> bool = "CGPreflightScreenCaptureAccess"
     @objc_class("SCShareableContent")
     fn content_class() -> Ref
@@ -16,6 +20,8 @@ priv extern service Capture {
     fn get(cache: Ref, key: Ref) -> Option<Ref>
     @objc("windows")
     fn windows(content: Ref) -> Ref
+    @objc("title")
+    fn title(window: Ref) -> Option<Ref>
     @objc("windowID")
     fn id(window: Ref) -> u32
     @objc("frame")
@@ -65,7 +71,9 @@ priv struct Size { width: f64, height: f64 }
 
 @derive(Copy)
 priv struct Preview {
-    tile: Tile
+    key: Ref
+    view: Ref
+    image_view: Ref
     size: Size
 }
 
@@ -74,21 +82,59 @@ priv enum Loading { Content, Images, Done }
 
 priv struct Page {
     cache: Ref
+    titles: Vec<Tile>
     pending: Vec<Preview>
     state: Loading
     first: u64
 }
 
-priv fn start_page(panel: Panel, list: Vec<Choice>, selected: u64) -> Page needs { UI, Capture, objc.BlockSys } {
-    present(panel, list, selected)
+priv fn read_title(cache: Ref, token: Ref, window: Window) needs { Capture, Mac, Access, UI, objc.BlockSys } {
+    let pid = window.pid
+    let id = window.id
+    let _ = Capture.retain(cache)
+    let _ = Capture.retain(token)
+    let block = Capture.worker { =>
+        defer Capture.release(cache)
+        defer Capture.release(token)
+        let app = Access.app(pid)
+        defer Mac.release(app)
+        if find_window(app, id) is .Some(element) {
+            defer Mac.release(element)
+            let title = key(c"AXTitle")
+            defer Mac.release(title)
+            let ptr: u64 = 0
+            if Access.attribute(element, title, mut ptr) == 0 {
+                let value = Ref { raw: ptr }
+                defer Mac.release(value)
+                if UI.length(value) > 0 { Capture.store(cache, value, token) }
+            }
+        }
+    }
+    Capture.submit(Capture.queue(0, 0), block)
+    objc.once_block_release(move block)
+}
+
+priv fn start_page(panel: Panel, list: Vec<Choice>, selected: u64) -> Page needs { UI, Capture, Mac, Access, objc.BlockSys } {
+    layout(panel, list, selected)
     let first = selected / panel.tiles.len() * panel.tiles.len()
     let cache = UI.create(Capture.cache_class())
-    let page = Page { cache, pending: Vec<Preview>.new(), state: .Done, first }
+    let page = Page { cache, titles: Vec<Tile>.new(), pending: Vec<Preview>.new(), state: .Done, first }
+    for i in 0..panel.tiles.len() {
+        if first + i >= list.len() { break }
+        let .Visible(window) = list[first + i] else { continue }
+        if window.title is .None {
+            let tile = panel.tiles[i]
+            page.titles.push(tile)
+            read_title(cache, tile.title_key, window)
+        }
+    }
     if Capture.allowed() {
         let block = save_result(cache, text(c"content"))
         Capture.request(Capture.content_class(), true, true, block)
         objc.once_block_release(move block)
         page.state = .Content
+    } else {
+        show_missing_icons(panel)
     }
     page
 }
@@ -111,10 +157,29 @@ priv fn request_image(cache: Ref, window: Ref, tile: Tile) -> Preview needs { UI
     let block = save_result(cache, tile.cache_key)
     Capture.capture(Capture.manager(), filter, config, block)
     objc.once_block_release(move block)
-    Preview { tile, size }
+    Preview { key: tile.cache_key, view: tile.view, image_view: tile.preview, size }
+}
+
+priv fn show_missing_icons(panel: Panel) needs { UI } {
+    for tile in panel.tiles {
+        if UI.current_image(tile.preview) is .None {
+            UI.image(tile.preview, UI.current_image(tile.icon))
+        }
+    }
+    UI.flush(UI.transaction())
 }
 
 priv fn update_page(mut page: Page, panel: Panel, list: Vec<Choice>) needs { UI, Capture, objc.BlockSys, Mac } {
+    let n = page.titles.len()
+    while n > 0 {
+        n -= 1
+        let tile = page.titles[n]
+        if Capture.get(page.cache, tile.title_key) is .Some(title) {
+            UI.text(tile.title, title)
+            let _ = page.titles.try_remove(n)
+            UI.flush(UI.transaction())
+        }
+    }
     if page.state is .Done { return }
     if page.state is .Content {
         let .Some(content) = Capture.get(page.cache, text(c"content")) else { return }
@@ -125,6 +190,10 @@ priv fn update_page(mut page: Page, panel: Panel, list: Vec<Choice>) needs { UI,
                 if page.first + j >= list.len() { break }
                 let .Visible(target) = list[page.first + j] else { continue }
                 if target.id != Capture.id(window) { continue }
+                if target.title is .None && Capture.title(window) is .Some(caption) && UI.length(caption) > 0 {
+                    UI.text(panel.tiles[j].title, caption)
+                    UI.flush(UI.transaction())
+                }
                 let frame = Capture.frame(window)
                 if frame.width >= 1.0 && frame.height >= 1.0 {
                     page.pending.push(request_image(page.cache, window, panel.tiles[j]))
@@ -139,17 +208,20 @@ priv fn update_page(mut page: Page, panel: Panel, list: Vec<Choice>) needs { UI,
     while i > 0 {
         i -= 1
         let entry = page.pending[i]
-        let .Some(raw) = Capture.get(page.cache, entry.tile.cache_key) else { continue }
-        let bounds = Capture.frame(entry.tile.view)
+        let .Some(raw) = Capture.get(page.cache, entry.key) else { continue }
+        let bounds = Capture.frame(entry.view)
         let size = entry.size
         let x = (bounds.width - size.width) / 2.0
         let y = (bounds.height - 42.0 - size.height) / 2.0
         let image = Capture.image(Capture.alloc(Capture.image_class()), raw, size)
-        UI.position(entry.tile.preview, Rect { x, y, width: size.width, height: size.height })
-        UI.image(entry.tile.preview, .Some(image))
+        UI.position(entry.image_view, Rect { x, y, width: size.width, height: size.height })
+        UI.image(entry.image_view, .Some(image))
         Capture.release(image)
         let _ = page.pending.try_remove(i)
     }
     if before != page.pending.len() { UI.flush(UI.transaction()) }
-    if page.pending.len() == 0 { page.state = .Done }
+    if page.pending.len() == 0 {
+        page.state = .Done
+        show_missing_icons(panel)
+    }
 }

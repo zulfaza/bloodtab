@@ -50,15 +50,26 @@ priv fn receive(timeout: f64) -> Input needs { Keys } {
     .Other
 }
 
-priv fn choose(panel: Panel, list: Vec<Choice>, initial: u64) -> Option<u64> needs { UI, Capture, objc.BlockSys, Mac, Keys } {
+priv fn choose(panel: Panel, list: Vec<Choice>, initial: u64) -> Option<u64> needs { UI, Capture, objc.BlockSys, Mac, Keys, Access } {
     let selected = initial
     while (Keys.flags(0) & 0x80000) != 0 {
+        let started = std.perf.now_ns()
         let page = start_page(panel, list, selected)
         defer Capture.release(page.cache)
+        let visible = false
         while (Keys.flags(0) & 0x80000) != 0 {
             let pool = UI.pool()
             defer UI.drain(pool)
             update_page(mut page, panel, list)
+            let elapsed = std.perf.now_ns() - started
+            if !visible && (page.state is .Done || elapsed >= 65000000) {
+                reveal(panel)
+                visible = true
+            }
+            if !(page.state is .Done) && elapsed >= 1000000000 {
+                page.state = .Done
+                show_missing_icons(panel)
+            }
             match receive(0.005) {
                 .Cancel | .Failed => return .None
                 .Forward => selected = (selected + 1) % list.len()

@@ -22,7 +22,7 @@ BloodTab lists visible windows in front-to-back order. Apps without a visible wi
 
 To see window previews, select **⌥⇥ → Window Preview Permissions…**. Enable **BloodTab** in **Screen & System Audio Recording**. If necessary, click **+** and select BloodTab in Applications. Restart BloodTab if macOS asks.
 
-BloodTab requests one image per visible window on the current page. It keeps the images in memory while the grid is open. Quick taps skip capture. When macOS blocks capture, the grid shows app icons. If macOS hides a title, the grid shows the window number.
+BloodTab requests one image per visible window on the current page. It keeps the images in memory while the grid is open. Quick taps skip capture. When macOS blocks capture, the grid shows app icons. If a title is missing, BloodTab also checks Accessibility and ScreenCaptureKit. It shows **Untitled** if the app supplies no title.
 
 BloodTab uses the private macOS function `_AXUIElementGetWindow` to match a window to its Accessibility object. A macOS update can change this function. An app that does not support Accessibility can reject a switch.
 
