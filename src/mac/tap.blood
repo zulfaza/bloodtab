@@ -87,6 +87,15 @@ priv fn route_key(mut keyboard: Keyboard, combo: Combo, repeated: bool) -> Route
     .Pass
 }
 
+priv fn is_release(handle: u64, modifiers: u32) -> bool needs { Mac } {
+    loop {
+        if std.hot.try_with_box_mut<Keyboard, bool>(handle, { mut keyboard =>
+            if keyboard.keymap is .Grid { active, .. } { (modifiers & active.forward.modifiers) != active.forward.modifiers } else { false }
+        }) is .Some(released) { return released }
+        let _ = Mac.pause(10)
+    }
+}
+
 priv fn route_event(handle: u64, combo: Combo, repeated: bool) -> Route needs { Mac } {
     loop {
         if std.hot.try_with_box_mut<Keyboard, Route>(handle, { mut keyboard => route_key(mut keyboard, combo, repeated) }) is .Some(route) { return route }
@@ -96,7 +105,7 @@ priv fn route_event(handle: u64, combo: Combo, repeated: bool) -> Route needs { 
 
 @c_fn("bloodtab_key_event")
 priv fn key_event(_proxy: u64, kind: u32, event: Option<Ref>, keymap: u64) -> Option<Ref> needs { Tapping, Keys, Menu, Mac, UI } {
-    if kind != 10 {
+    if kind != 10 && kind != 12 {
         Tapping.stop(Tapping.current())
         return event
     }
@@ -104,6 +113,10 @@ priv fn key_event(_proxy: u64, kind: u32, event: Option<Ref>, keymap: u64) -> Op
     let pool = UI.pool()
     defer UI.drain(pool)
     let combo = Combo { code: Tapping.field(key, 9).to_u32(), modifiers: (Tapping.flags(key) & 0x1e0000).to_u32() }
+    if kind == 12 {
+        if is_release(keymap, combo.modifiers) { Keys.post(UI.shared(UI.application()), input_event(20), false) }
+        return event
+    }
     let message: Option<Ref> = match route_event(keymap, combo, Tapping.field(key, 8) != 0) {
         .Pass => return event
         .Swallow => return .None
@@ -116,7 +129,7 @@ priv fn key_event(_proxy: u64, kind: u32, event: Option<Ref>, keymap: u64) -> Op
 }
 
 priv fn open_tap(keymap: u64) -> bool needs { Tapping, Keys, Menu, Mac, UI, Capture, objc.BlockSys } {
-    let .Some(port) = Tapping.create(1, 0, 0, 1024, Tapping.callback(), keymap) else { return false }
+    let .Some(port) = Tapping.create(1, 0, 0, 5120, Tapping.callback(), keymap) else { return false }
     let block = Capture.worker { =>
         let pool = UI.pool()
         defer UI.drain(pool)

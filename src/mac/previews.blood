@@ -62,13 +62,14 @@ priv extern service Capture {
     fn release(obj: Ref)
 }
 
-priv fn save_result(cache: Ref, key: Ref) -> objc.OnceBlock<fn(Option<Ref>, Option<Ref>) -> ()> needs { Capture } {
+priv fn save_result(cache: Ref, key: Ref) -> objc.OnceBlock<fn(Option<Ref>, Option<Ref>) -> ()> needs { Capture, Keys, UI, Menu } {
     let _ = Capture.retain(cache)
     let _ = Capture.retain(key)
     Capture.callback { value, _ =>
         if value is .Some(content) { Capture.store(cache, content, key) }
         Capture.release(key)
         Capture.release(cache)
+        wake()
     }
 }
 
@@ -96,7 +97,7 @@ priv struct Page {
     ready: bool
 }
 
-priv fn read_title(cache: Ref, token: Ref, window: Window) needs { Capture, Mac, Access, UI, objc.BlockSys } {
+priv fn read_title(cache: Ref, token: Ref, window: Window) needs { Capture, Mac, Access, UI, Keys, Menu, objc.BlockSys } {
     let pid = window.pid
     let id = window.id
     let _ = Capture.retain(cache)
@@ -114,7 +115,10 @@ priv fn read_title(cache: Ref, token: Ref, window: Window) needs { Capture, Mac,
             if Access.attribute(element, title, mut ptr) == 0 {
                 let value = Ref { raw: ptr }
                 defer Mac.release(value)
-                if UI.length(value) > 0 { Capture.store(cache, value, token) }
+                if UI.length(value) > 0 {
+                    Capture.store(cache, value, token)
+                    wake()
+                }
             }
         }
     }
@@ -147,7 +151,7 @@ priv fn start_page(panel: Panel, list: Vec<Choice>, selected: u64) -> Page needs
     page
 }
 
-priv fn load_page(mut page: Page, panel: Panel, list: Vec<Choice>) needs { UI, Capture, Mac, Access, objc.BlockSys } {
+priv fn load_page(mut page: Page, panel: Panel, list: Vec<Choice>) needs { UI, Capture, Mac, Access, Keys, Menu, objc.BlockSys } {
     for i in 0..page_size(panel.style) {
         if page.first + i >= list.len() { break }
         let .Visible(window) = list[page.first + i] else { continue }
@@ -170,7 +174,7 @@ priv fn load_page(mut page: Page, panel: Panel, list: Vec<Choice>) needs { UI, C
 
 priv struct Request { cache: Ref, window: Ref, tile: Tile, index: u64, header: f64 }
 
-priv fn request_image(request: Request) -> Preview needs { UI, Capture, objc.BlockSys } {
+priv fn request_image(request: Request) -> Preview needs { UI, Capture, Keys, Menu, objc.BlockSys } {
     let Request { cache, window, tile, index, header } = request
     let frame = Capture.frame(window)
     let bounds = Capture.frame(tile.view)
@@ -201,7 +205,7 @@ priv fn show_missing_icons(panel: Panel) needs { UI } {
     UI.flush(UI.transaction())
 }
 
-priv fn update_page(mut page: Page, panel: Panel, list: Vec<Choice>) needs { UI, Capture, objc.BlockSys, Mac, Access } {
+priv fn update_page(mut page: Page, panel: Panel, list: Vec<Choice>) needs { UI, Capture, objc.BlockSys, Mac, Access, Keys, Menu } {
     let n = page.titles.len()
     while n > 0 {
         n -= 1

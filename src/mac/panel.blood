@@ -43,6 +43,12 @@ priv extern service UI {
     fn content(panel: Ref) -> Ref
     @objc("addSubview:")
     fn add(view: Ref, child: Ref)
+    @objc_class("NSTrackingArea")
+    fn tracking_class() -> Ref
+    @objc("initWithRect:options:owner:userInfo:")
+    fn tracking(obj: Ref, move rect: Rect, options: u64, owner: Ref, info: Option<Ref>) -> Ref
+    @objc("addTrackingArea:")
+    fn track(view: Ref, area: Ref)
     @objc("orderFrontRegardless")
     fn show(panel: Ref)
     @objc("orderOut:")
@@ -202,7 +208,11 @@ priv fn make_panel() -> Panel needs { UI, Access, Prefs, Capture } {
     UI.ignore(window, false)
     UI.opaque(window, false)
     UI.background(window, UI.clear(UI.color()))
-    make_grid(window, UI.content(window))
+    let root = UI.content(window)
+    let whole = Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }
+    let moves_always_in_visible_rect: u64 = 0x282
+    UI.track(root, UI.tracking(Capture.alloc(UI.tracking_class()), whole, moves_always_in_visible_rect, root, .None))
+    make_grid(window, root)
 }
 
 priv fn make_grid(window: Ref, root: Ref) -> Panel needs { UI, Access, Prefs, Capture } {
