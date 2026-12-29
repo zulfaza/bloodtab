@@ -1,0 +1,81 @@
+namespace bloodtab
+
+priv extern service Updates {
+    @objc_class("NSBundle")
+    fn bundle_class() -> Ref
+    @objc("mainBundle")
+    fn main_bundle(cls: Ref) -> Ref
+    @objc("objectForInfoDictionaryKey:")
+    fn info(bundle: Ref, key: Ref) -> Option<Ref>
+    @objc_class("NSURLSession")
+    fn session_class() -> Ref
+    @objc("sharedSession")
+    fn session(cls: Ref) -> Ref
+    @objc("dataTaskWithURL:")
+    fn task(session: Ref, url: Ref) -> Ref
+    @objc("resume")
+    fn start(task: Ref)
+    @objc("state")
+    fn state(task: Ref) -> i64
+    @objc("response")
+    fn response(task: Ref) -> Option<Ref>
+    @objc("statusCode")
+    fn status(response: Ref) -> i64
+    @objc("URL")
+    fn address(response: Ref) -> Ref
+    @objc("lastPathComponent")
+    fn last_part(url: Ref) -> Ref
+    @objc("isEqualToString:")
+    fn equals(value: Ref, other: Ref) -> bool
+    @objc("hasPrefix:")
+    fn starts_with(value: Ref, prefix: Ref) -> bool
+    @objc("substringFromIndex:")
+    fn suffix(value: Ref, start: u64) -> Ref
+    @objc("compare:options:")
+    fn compare(value: Ref, other: Ref, options: u64) -> i64
+}
+
+@derive(Copy)
+priv enum Release { Current, Newer { version: Ref, page: Ref }, Missing, Failed }
+
+priv fn app_version() -> Ref needs { UI, Updates } {
+    let bundle = Updates.main_bundle(Updates.bundle_class())
+    Updates.info(bundle, text(c"CFBundleShortVersionString")) ?? text(c"0")
+}
+
+priv fn start_update_check(settings: SettingsWindow) -> Ref needs { UI, Menu, Capture, Updates } {
+    UI.text(settings.general_note, text(c"Checking for updates…"))
+    let latest = Menu.url(Menu.url_class(), text(c"https://github.com/zulfaza/bloodtab/releases/latest"))
+    let task = Capture.retain(Updates.task(Updates.session(Updates.session_class()), latest))
+    Updates.start(task)
+    task
+}
+
+priv fn read_release(task: Ref) -> Release needs { UI, Updates } {
+    let .Some(response) = Updates.response(task) else { return .Failed }
+    let status = Updates.status(response)
+    if status == 404 { return .Missing }
+    if status != 200 { return .Failed }
+    let page = Updates.address(response)
+    let tag = Updates.last_part(page)
+    if Updates.equals(tag, text(c"releases")) { return .Missing }
+    let version = if Updates.starts_with(tag, text(c"v")) { Updates.suffix(tag, 1) } else { tag }
+    let numeric: u64 = 64
+    if Updates.compare(version, app_version(), numeric) == 1 { .Newer { version, page } } else { .Current }
+}
+
+priv fn finish_update_check(settings: SettingsWindow, task: Ref) -> Option<Ref> needs { UI, Form, Menu, Mac, Capture, Updates } {
+    if Updates.state(task) != 3 { return .Some(task) }
+    match read_release(task) {
+        .Current => UI.text(settings.general_note, text(c"BloodTab is up to date."))
+        .Missing => UI.text(settings.general_note, text(c"There are no releases yet."))
+        .Failed => UI.text(settings.general_note, text(c"Cannot check for updates. Try again later."))
+        .Newer { version, page } => {
+            let message = Form.append(Form.append(text(c"Version "), version), text(c" is available. Download it from the page in your browser."))
+            UI.text(settings.general_note, message)
+            let _ = Mac.open(Menu.workspace(Menu.workspace_class()), page)
+        }
+    }
+    Capture.release(task)
+    .None
+}

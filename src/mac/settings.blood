@@ -176,7 +176,7 @@ priv struct Pane { name: std.ffi.CStr, symbol: std.ffi.CStr, tint: Ref }
 priv struct SettingsWindow {
     window: Ref
     login: Ref
-    login_note: Ref
+    general_note: Ref
     recorder: Ref
     back_recorder: Ref
     note: Ref
@@ -370,12 +370,17 @@ priv fn pane_note(sheet: Sheet) -> Ref needs { UI, Form } {
     note
 }
 
-priv fn general_pane(app: Ref) -> (Ref, Ref, Ref) needs { UI, Form, Menu } {
+priv fn general_pane(app: Ref) -> (Ref, Ref, Ref) needs { UI, Form, Menu, Updates } {
     let sheet = new_sheet(420.0)
-    card(mut sheet, Card { title: c"Application", rows: 2 })
+    card(mut sheet, Card { title: c"Application", rows: 3 })
     let login = switch_row(mut sheet, c"Launch at login")
     Menu.target(login, input_action(app, 5))
     Form.action(login, Menu.selector(c"invoke"))
+    row(mut sheet, c"Version")
+    let version = value_label(sheet)
+    UI.text(version, app_version())
+    UI.position(version, Rect { x: 220.0, y: sheet.y + 10.0, width: 92.0, height: 18.0 })
+    Menu.title(action_button(sheet, input_action(app, 6), sheet.y + 4.0), text(c"Check for Updates"))
     row(mut sheet, c"Close BloodTab")
     let quit = action_button(sheet, app, sheet.y + 4.0)
     Form.action(quit, Menu.selector(c"terminate:"))
@@ -454,7 +459,7 @@ priv fn sidebar(list: Ref) -> Ref needs { UI, Form } {
     scroll
 }
 
-priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Menu, Capture, Typing } {
+priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Menu, Capture, Typing, Updates } {
     let window = UI.create(Form.window_class())
     UI.style(window, 32771)
     Form.release_on_close(window, false)
@@ -486,7 +491,7 @@ priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Menu,
     Form.tabs_type(tabs, 6)
     UI.position(tabs, Rect { x: 200.0, y: 0.0, width: 500.0, height: 420.0 })
     UI.add(root, tabs)
-    let (general, login, login_note) = general_pane(app)
+    let (general, login, general_note) = general_pane(app)
     let (shortcuts, recorder, back_recorder, note) = shortcut_pane(app)
     let views = [general, shortcuts, appearance_pane(app)]
     for view in views {
@@ -496,7 +501,7 @@ priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Menu,
     }
     Form.bind(tabs, text(c"selectedIndex"), list, text(c"selectionIndex"), .None)
     Form.center(window)
-    let settings = SettingsWindow { window, login, login_note, recorder, back_recorder, note }
+    let settings = SettingsWindow { window, login, general_note, recorder, back_recorder, note }
     show_shortcuts(settings)
     settings
 }

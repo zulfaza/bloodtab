@@ -28,13 +28,15 @@ Click the drops icon → **Settings…** to change the shortcut and the grid. Bl
 
 | Section | Controls |
 | --- | --- |
-| General | Launch at login, quit |
+| General | Launch at login, check for updates, quit |
 | Shortcuts | Shortcut that switches windows, key that goes back |
 | Appearance | Background, theme, preview size, grid, tiles, selection, tile labels |
 
 To change the shortcut, click it and press the new keys. Use Command, Option or Control with one key. You cannot include Shift. You cannot record a shortcut that macOS handles first, such as Command-Tab. BloodTab cannot always detect a shortcut that another app uses.
 
 To change the key that goes back, click **Go back** and press a key, with or without Shift. BloodTab uses it together with the modifier keys of the main shortcut. The default is Shift with the main shortcut. To restore it, press Shift and the main key.
+
+**Check for Updates** compares the app version with the latest [GitHub release](https://github.com/zulfaza/bloodtab/releases). If there is a newer version, it opens the release page. BloodTab does not check automatically.
 
 Shortcuts and Appearance have a **Reset to Defaults** button. It resets only that section.
 
