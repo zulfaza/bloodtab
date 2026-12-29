@@ -68,8 +68,8 @@ h1 { font-size: clamp(1.05rem, 2.2vw, 1.5rem); font-weight: 400; line-height: 1.
 .out::after { content: ""; display: inline-block; width: .62em; height: .62em; margin-left: .5em; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1 9 9 1M2.500 1H9V7.500' fill='none' stroke='black' stroke-width='1.600'/%3E%3C/svg%3E") center / contain no-repeat; }
 .caption { color: var(--ash); margin-bottom: 14px; }
 .under { margin: 14px 0 0; }
-#reset { padding: 0; color: var(--red); }
-#reset:hover { text-decoration: underline; text-underline-offset: .3em; }
+.caption button { padding: 0; color: var(--red); }
+.caption button:hover { text-decoration: underline; text-underline-offset: .3em; }
 .caption strong { color: var(--bone); }
 #status { color: var(--bone); min-height: 1.65em; }
 
@@ -84,10 +84,11 @@ h2 { font: 500 1.3rem/1.25 "Plex Condensed", sans-serif; letter-spacing: .045em;
 .keys button:disabled { color: var(--ash); cursor: default; }
 kbd { flex: none; min-width: 4.9em; padding: 0 .5em; font: inherit; font-weight: 700; line-height: 1.5; }
 .keys button:disabled kbd { background: #6b6863; }
+.keys button.down kbd { background: var(--bone); }
 .wide { max-width: 66ch; }
 .frame { container-type: inline-size; }
 .still { --u: calc(100cqw / var(--w)); display: grid; place-items: center; padding-block: calc(56 * var(--u)); }
-.still .tile { cursor: default; }
+.still div.tile { cursor: default; }
 .drops { background: url(/drops.png) center / cover; image-rendering: pixelated; outline: 1px solid var(--line); }
 .tabs { display: flex; gap: 22px; margin-bottom: 16px; }
 .tabs i { width: 14px; }
@@ -116,17 +117,13 @@ li p { max-width: 66ch; color: var(--ash); }
 .bars div { display: grid; grid-template-columns: 1fr auto; color: var(--ash); }
 .bars dd { margin: 0; }
 .bars .best dd { color: var(--bone); font-weight: 700; }
-.bars div::after { content: ""; grid-column: 1 / -1; height: 8px; min-width: 2px; width: calc(var(--v) / var(--of) * 100%); background: #6b6863; transform-origin: left; }
+.bars div::after { content: ""; grid-column: 1 / -1; height: 8px; min-width: 2px; width: calc(min(var(--t, var(--v)), var(--v)) / var(--of) * 100%); background: #6b6863; }
 .bars div:first-child dt { color: var(--bone); font-weight: 700; }
 .bars div:first-child::after { background: var(--red); }
 .lead.card { grid-column: 1 / -1; max-width: none; margin: 0; }
 .lead .big { color: var(--red); font-size: clamp(5.5rem, 12vw, 8.5rem); }
 .lead .bars div::after { height: 16px; }
 .lead .caption { margin: 18px 0 0; }
-.race div::after { animation: race calc(var(--v) * 10ms) linear both; }
-@keyframes race { from { transform: scaleX(0); } }
-#replay { padding: 0; color: var(--red); }
-#replay:hover { text-decoration: underline; text-underline-offset: .3em; }
 .credits { display: flex; flex-wrap: wrap; gap: 20px 56px; }
 .credits a { display: flex; align-items: center; gap: 16px; color: var(--ash); }
 .credits a:hover { text-decoration: none; }
@@ -260,7 +257,7 @@ footer p a:hover { color: var(--bone); }
         <div id="switcher" role="group" aria-label="Window switcher demo"></div>
       </div>
     </div>
-    <p class="caption under">the windows are yours: drag them, resize them, use their buttons, or open an app from the Dock. <button id="reset" type="button">reset windows</button></p>
+    <p class="caption under">the windows are yours: drag them, resize them, use their buttons, or open an app from the Dock. <button id="reset" type="button">reset windows</button> <button id="tour" type="button">play the tour</button></p>
   </header>
 
   <section class="band">
@@ -278,10 +275,10 @@ footer p a:hover { color: var(--bone); }
   </section>
 
   <section class="band">
-    <div class="rail"><h2>One app only</h2><p>hold <strong>Command</strong> and tap <strong>`</strong> to see only the windows of the app in front. it needs two or more windows.</p><p>BloodTab replaces the macOS app switcher while it runs. you can record other keys in Settings.</p></div>
+    <div class="rail"><h2>One app only</h2><p>hold <strong>Command</strong> and tap <button class="stamp" id="key-same" type="button" aria-label="backtick">`</button> to see only the windows of the app in front. it needs two or more windows.</p><p>BloodTab replaces the macOS app switcher while it runs. you can record other keys in Settings.</p></div>
     <div>
       <p class="caption">Harbor has two windows open.</p>
-      <div class="frame drops" style="--w:880"><div id="same-app" class="still" role="img" aria-label="A grid with two windows of one browser. The second window is selected."></div></div>
+      <div class="frame drops" style="--w:880"><div id="same-app" class="still" role="group" aria-label="Grid with the two windows of Harbor"></div></div>
     </div>
   </section>
 
@@ -311,7 +308,7 @@ footer p a:hover { color: var(--bone); }
       <div class="cards">
         <article class="card lead">
           <h3>time to open</h3>
-          <p class="big">1.7&times;</p>
+          <p class="big" data-gain="times" data-rival="DockDoor">1.7&times;</p>
           <p>faster than DockDoor<br><small>1.1&times; faster than AltTab</small></p>
           <dl class="bars" style="--of:190">
             <div class="best" style="--v:113"><dt>BloodTab</dt><dd>113 ms</dd></div>
@@ -322,7 +319,7 @@ footer p a:hover { color: var(--bone); }
         </article>
         <article class="card">
           <h3>app size</h3>
-          <p class="big">15&times;</p>
+          <p class="big" data-gain="times" data-rival="AltTab">15&times;</p>
           <p>smaller than AltTab<br><small>50&times; smaller than DockDoor</small></p>
           <dl class="bars" style="--of:40">
             <div class="best" style="--v:0.8"><dt>BloodTab</dt><dd>0.8 MiB</dd></div>
@@ -332,7 +329,7 @@ footer p a:hover { color: var(--bone); }
         </article>
         <article class="card">
           <h3>peak memory</h3>
-          <p class="big">33%</p>
+          <p class="big" data-gain="less" data-rival="AltTab">33%</p>
           <p>less memory than AltTab<br><small>36% less than DockDoor</small></p>
           <dl class="bars" style="--of:75">
             <div class="best" style="--v:48"><dt>BloodTab</dt><dd>48 MiB</dd></div>
@@ -342,7 +339,7 @@ footer p a:hover { color: var(--bone); }
         </article>
         <article class="card">
           <h3>CPU time per use</h3>
-          <p class="big">38%</p>
+          <p class="big" data-gain="less" data-rival="AltTab">38%</p>
           <p>less CPU time than AltTab<br><small>78% less than DockDoor</small></p>
           <dl class="bars" style="--of:90">
             <div class="best" style="--v:20"><dt>BloodTab</dt><dd>20 ms</dd></div>
@@ -490,6 +487,12 @@ const status = find("#status");
 const commandKey = find("#key-command");
 const tabKey = find("#key-tab");
 const narrow = matchMedia("(max-width: 700px)");
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const whenVisible = (node, threshold, run) => new IntersectionObserver((entries, observer) => {
+  if (!entries.some((entry) => entry.isIntersecting)) return;
+  observer.disconnect();
+  run();
+}, { threshold }).observe(node);
 
 const fresh = () => ({
   order: ["code", "tides", "notes", "cabin", "mail", "shell", "music"],
@@ -637,14 +640,89 @@ function press(code) {
   actions[code]();
   return true;
 }
+function flash(key, time) {
+  key.classList.add("down");
+  setTimeout(() => key.classList.remove("down"), time);
+}
 function tapTab(step) {
-  tabKey.classList.add("down");
-  setTimeout(() => tabKey.classList.remove("down"), 130);
+  flash(tabKey, 130);
   move(step);
 }
+function reset() {
+  state = fresh();
+  arrange();
+  close();
+}
 
-let intro = [];
-const stopIntro = () => { intro.forEach(clearTimeout); intro = []; };
+const tourButton = find("#tour");
+const tourKey = (code) => () => { flash(find(`.keys [data-code="${code}"]`), 400); press(code); };
+const hold = () => { held = "click"; draw(); };
+const tourSteps = [
+  { wait: 900, run: hold },
+  { wait: 600, run: () => tapTab(1) },
+  { wait: 800, run: () => tapTab(1) },
+  { wait: 1600, run: letGo },
+  { wait: 1700, run: hold },
+  { wait: 600, run: () => tapTab(1) },
+  { wait: 1100, run: tourKey("KeyM") },
+  { wait: 1700, run: tourKey("KeyH") },
+  { wait: 1700, run: tourKey("ArrowRight") },
+  { wait: 1100, run: letGo },
+  { wait: 2200, run: reset },
+];
+const tourAreas = [desktop, find(".keys")];
+const quietTime = 5000;
+let tourTimer = 0;
+let quietAt = 0;
+let pressing = false;
+const touched = () => { quietAt = performance.now() + quietTime; };
+const busy = () => pressing || held === "KeyA" || !inView || performance.now() < quietAt || tourAreas.some((area) => area.querySelector(":focus-visible"));
+function stopTour() {
+  clearTimeout(tourTimer);
+  tourTimer = 0;
+  tourButton.textContent = "play the tour";
+  status.removeAttribute("aria-live");
+}
+function queueTour(index) {
+  const { wait, run } = tourSteps[index];
+  const attempt = () => {
+    if (busy()) {
+      tourTimer = setTimeout(attempt, 200);
+      return;
+    }
+    status.setAttribute("aria-live", "off");
+    run();
+    queueTour((index + 1) % tourSteps.length);
+  };
+  clearTimeout(tourTimer);
+  tourTimer = setTimeout(attempt, wait);
+}
+function playTour() {
+  status.setAttribute("aria-live", "off");
+  tourButton.textContent = "stop the tour";
+  quietAt = 0;
+  reset();
+  queueTour(0);
+}
+function interact() {
+  touched();
+  if (!tourTimer) return;
+  status.removeAttribute("aria-live");
+  queueTour(tourSteps.length - 1);
+}
+tourButton.addEventListener("click", () => (tourTimer ? stopTour() : playTour()));
+desktop.addEventListener("pointermove", (event) => { if (event.movementX || event.movementY) touched(); });
+desktop.addEventListener("pointerdown", () => { pressing = true; });
+for (const type of ["pointerup", "pointercancel"]) addEventListener(type, () => {
+  if (!pressing) return;
+  pressing = false;
+  touched();
+});
+for (const area of tourAreas) {
+  area.addEventListener("pointerdown", interact);
+  area.addEventListener("focusin", interact);
+  area.addEventListener("focusout", touched);
+}
 
 let inView = true;
 new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; }).observe(desktop);
@@ -656,34 +734,36 @@ addEventListener("keydown", (event) => {
   if (event.code === "KeyA") {
     event.preventDefault();
     if (event.repeat) return;
-    stopIntro();
+    interact();
     held = "KeyA";
     draw();
     return;
   }
   if (event.code === "KeyS" && keyIsHeld()) {
     event.preventDefault();
-    stopIntro();
+    interact();
     tapTab(event.shiftKey ? -1 : 1);
     return;
   }
   const typed = keyIsHeld() || (event.code !== "Enter" && demoHasFocus());
   if (typed && press(event.code)) {
     event.preventDefault();
-    stopIntro();
+    interact();
   }
 });
 addEventListener("keyup", (event) => {
-  if (keyIsHeld() && event.code === "KeyA") letGo();
+  if (!keyIsHeld() || event.code !== "KeyA") return;
+  touched();
+  letGo();
 });
 addEventListener("blur", () => { if (keyIsHeld()) close(); });
 
 commandKey.addEventListener("click", () => {
-  stopIntro();
+  interact();
   if (held === "none") { held = "click"; draw(); } else letGo();
 });
 tabKey.addEventListener("click", () => {
-  stopIntro();
+  interact();
   if (held === "none") held = "click";
   tabKey.focus({ preventScroll: true });
   tapTab(1);
@@ -691,13 +771,13 @@ tabKey.addEventListener("click", () => {
 switcher.addEventListener("click", (event) => {
   const target = event.target.closest(".tile");
   if (!target) return;
-  stopIntro();
+  interact();
   choose(Number(target.dataset.index));
 });
 find(".keys").addEventListener("click", (event) => {
   const target = event.target.closest("button");
   if (!target) return;
-  stopIntro();
+  interact();
   press(target.dataset.code);
 });
 narrow.addEventListener("change", () => draw());
@@ -721,7 +801,7 @@ function openApp(app) {
 dock.addEventListener("click", (event) => {
   const target = event.target.closest("button");
   if (!target) return;
-  stopIntro();
+  interact();
   openApp(target.dataset.app);
 });
 
@@ -757,7 +837,7 @@ const clamp = (value, low, high) => Math.min(Math.max(value, low), high);
 layer.addEventListener("pointerdown", (event) => {
   const node = event.target.closest(".window");
   if (!node || event.button !== 0) return;
-  stopIntro();
+  interact();
   toFront(node.dataset.id);
   close(`${windows[node.dataset.id].title} is in front.`);
   const resizing = event.target.closest(".corner-grip") !== null;
@@ -803,32 +883,50 @@ layer.addEventListener("dblclick", (event) => {
 });
 desktop.addEventListener("pointerdown", (event) => {
   if (grid.kind === "closed" || event.target.closest(".window, #dock, .panel")) return;
-  stopIntro();
+  interact();
   close("canceled. the same window stays in front.");
 });
 find("#reset").addEventListener("click", () => {
-  stopIntro();
-  state = fresh();
-  arrange();
-  close();
+  interact();
+  reset();
 });
 
 draw();
-if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+if (still) {
   held = "click";
   move(2);
 } else {
-  intro = [
-    setTimeout(() => { held = "click"; draw(); }, 700),
-    setTimeout(() => tapTab(1), 1300),
-    setTimeout(() => tapTab(1), 2100),
-    setTimeout(letGo, 4200),
-  ];
+  playTour();
 }
 
-const pair = (attrs) => `<div class="panel ${attrs}" style="--cols:2">${["tides", "cabin"].map((id, i) => tile({ kind: "window", id }, i === 1, "div", i)).join("")}</div>`;
-find("#same-app").innerHTML = pair("");
-find("#look-panel").innerHTML = pair("frosted");
+const pair = (attrs, tag) => `<div class="panel ${attrs}" style="--cols:2">${["tides", "cabin"].map((id, i) => tile({ kind: "window", id }, i === 1, tag, i)).join("")}</div>`;
+find("#same-app").innerHTML = pair("", "button");
+find("#look-panel").innerHTML = pair("frosted", "div");
+
+const sameApp = find("#same-app");
+const sameKey = find("#key-same");
+const sameTiles = [...sameApp.querySelectorAll(".tile")];
+const selectSame = (selected) => {
+  for (const node of sameTiles) {
+    node.classList.toggle("on", node === selected);
+    node.setAttribute("aria-pressed", String(node === selected));
+  }
+};
+const tapSame = () => {
+  flash(sameKey, 130);
+  selectSame(sameTiles.find((node) => !node.classList.contains("on")));
+};
+let sameTaps = [];
+const stopSame = () => sameTaps.forEach(clearTimeout);
+sameKey.addEventListener("click", () => { stopSame(); tapSame(); });
+sameApp.addEventListener("pointerdown", stopSame);
+sameApp.addEventListener("click", (event) => {
+  const target = event.target.closest(".tile");
+  if (!target) return;
+  stopSame();
+  selectSame(target);
+});
+if (!still) whenVisible(sameApp, .6, () => { sameTaps = [600, 1500, 2400, 3300].map((time) => setTimeout(tapSame, time)); });
 
 const form = find("#look");
 const applyLook = () => {
@@ -845,20 +943,95 @@ form.addEventListener("input", applyLook);
 form.addEventListener("submit", (event) => event.preventDefault());
 applyLook();
 
-const race = find(".lead .bars");
-const runRace = () => {
-  race.classList.remove("race");
-  race.getBoundingClientRect();
-  race.classList.add("race");
+const sweeps = [
+  { name: "radius", rest: 10, peak: 36 },
+  { name: "opacity", rest: 55, peak: 5 },
+  { name: "unselected", rest: 100, peak: 25 },
+];
+const highlights = ["#ee2e48", "#2fa866", "#0a7dff"];
+const sweepTime = 1200;
+let lookFrame = 0;
+function playLook() {
+  const start = performance.now();
+  const frame = (now) => {
+    const elapsed = Math.max(now - start, 0);
+    const index = Math.floor(elapsed / sweepTime);
+    form.reset();
+    if (index > sweeps.length) {
+      lookFrame = 0;
+      applyLook();
+      return;
+    }
+    const progress = (elapsed % sweepTime) / sweepTime;
+    if (index < sweeps.length) {
+      const { name, rest, peak } = sweeps[index];
+      form.elements[name].value = rest + (peak - rest) * (1 - Math.cos(progress * 2 * Math.PI)) / 2;
+    } else {
+      form.elements.highlight.value = highlights[Math.floor(progress * highlights.length)];
+    }
+    applyLook();
+    lookFrame = requestAnimationFrame(frame);
+  };
+  lookFrame = requestAnimationFrame(frame);
+}
+function stopLook() {
+  if (!lookFrame) return;
+  cancelAnimationFrame(lookFrame);
+  lookFrame = 0;
+  form.reset();
+  applyLook();
+}
+for (const type of ["pointerdown", "focusin"]) form.addEventListener(type, stopLook);
+if (!still) whenVisible(form, .6, playLook);
+
+const numeral = /[\d.]+/;
+const counter = (node) => {
+  const final = node.textContent;
+  const decimals = final.match(numeral)[0].split(".")[1]?.length ?? 0;
+  return (value) => { node.textContent = final.replace(numeral, value.toFixed(decimals)); };
 };
-if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-  find("#replay").hidden = false;
-  find("#replay").addEventListener("click", runRace);
-  new IntersectionObserver((entries, observer) => {
-    if (!entries.some((entry) => entry.isIntersecting)) return;
-    observer.disconnect();
-    runRace();
-  }, { threshold: 1 }).observe(race);
+const gains = { times: (ratio) => ratio, less: (ratio) => (1 - 1 / ratio) * 100 };
+function benchmark(card) {
+  const bars = card.querySelector(".bars");
+  const scale = Number(bars.style.getPropertyValue("--of"));
+  const rows = [...bars.children].map((row) => ({
+    app: row.querySelector("dt").textContent,
+    value: Number(row.style.getPropertyValue("--v")),
+    count: counter(row.querySelector("dd")),
+  }));
+  const big = card.querySelector(".big");
+  const { gain, rival } = big.dataset;
+  const countBig = counter(big);
+  const own = rows[0].value;
+  const other = rows.find(({ app }) => app === rival)?.value;
+  const duration = card.classList.contains("lead") ? scale * 10 : 1500;
+  const show = (reached) => {
+    bars.style.setProperty("--t", reached);
+    for (const { value, count } of rows) count(Math.min(reached, value));
+    if (gain) countBig(gains[gain](reached > own ? Math.min(reached, other) / own : 1));
+  };
+  let request = 0;
+  const run = () => {
+    cancelAnimationFrame(request);
+    const start = performance.now();
+    const frame = (now) => {
+      const progress = Math.min(Math.max(now - start, 0) / duration, 1);
+      show(progress * scale);
+      if (progress < 1) request = requestAnimationFrame(frame);
+    };
+    request = requestAnimationFrame(frame);
+  };
+  return { show, run };
+}
+if (!still) {
+  for (const card of document.querySelectorAll("#measured .card")) {
+    const { show, run } = benchmark(card);
+    show(0);
+    whenVisible(card, .2, run);
+    if (!card.classList.contains("lead")) continue;
+    find("#replay").hidden = false;
+    find("#replay").addEventListener("click", run);
+  }
 }
 </script>
 </body>
