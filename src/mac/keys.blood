@@ -86,7 +86,7 @@ priv fn move_selection(selected: u64, input: Input, grid: Grid) -> Option<u64> {
 }
 
 @derive(Copy)
-priv struct Start { selected: u64, held: u64 }
+priv struct Start { selected: u64, held: u64, pressed: u64 }
 
 priv fn is_held(modifiers: u64) -> bool needs { Keys } { (Keys.flags(0) & modifiers) == modifiers }
 
@@ -109,10 +109,16 @@ priv fn choose(panel: Panel, move list: Vec<Choice>, mut scan: Scan, start: Star
             let pool = UI.pool()
             defer UI.drain(pool)
             update_page(mut page, panel, list)
-            let elapsed = std.perf.now_ns() - started
-            if pointer is .None && (page.ready || page.state is .Done || elapsed >= 65000000) {
+            let now = std.perf.now_ns()
+            let elapsed = now - started
+            let held_long = now - start.pressed >= 40000000
+            if pointer is .None && held_long && (page.ready || page.state is .Done || elapsed >= 65000000) {
                 reveal(panel)
                 pointer = .Some(UI.pointer(panel.window))
+            }
+            if page.state is .Idle && held_long {
+                load_page(mut page, panel, list)
+                started = now
             }
             if !(page.state is .Done) && elapsed >= 1000000000 {
                 page.state = .Done
@@ -156,6 +162,7 @@ priv fn choose(panel: Panel, move list: Vec<Choice>, mut scan: Scan, start: Star
 }
 
 priv fn cycle(mut panel: Panel, keymap: u64, initial: Input) needs { Menu, Mac, UI, Prefs, Form, Matching, Access, Apps, Keys, Tapping, Typing, Updates, Capture, objc.BlockSys, std.sys.Stdio } {
+    let pressed = std.perf.now_ns()
     let shortcuts = load_shortcuts()
     let in_app = initial is .AppForward || initial is .AppBackward
     let active = if in_app { shortcuts.app ?? shortcuts.windows } else { shortcuts.windows }
@@ -181,19 +188,10 @@ priv fn cycle(mut panel: Panel, keymap: u64, initial: Input) needs { Menu, Mac, 
     let held = active.forward.modifiers.to_u64()
     store_keymap(keymap, .Grid { active, shortcuts })
     defer store_keymap(keymap, .Switch(shortcuts))
-    let grid = Grid { count: list.len(), columns: panel.style.columns }
-    let accepted = false
-    let opened = std.perf.now_ns()
-    while !accepted && is_held(held) && std.perf.now_ns() - opened < 40000000 {
-        let input = receive(.Seconds(0.005))
-        if input is .Cancel { return }
-        accepted = input is .Select
-        selected = move_selection(selected, input, grid) ?? selected
-    }
     let target = list[selected]
-    if !accepted && is_held(held) {
+    if is_held(held) {
         apply_style(mut panel, load_style())
-        let choice = choose(panel, move list, mut scan, Start { selected, held })
+        let choice = choose(panel, move list, mut scan, Start { selected, held, pressed })
         UI.hide(panel.window, .None)
         for tile in panel.tiles { UI.image(tile.preview, .None) }
         let .Some(chosen) = choice else { return }

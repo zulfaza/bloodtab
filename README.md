@@ -19,7 +19,7 @@ The table shows the default shortcuts. You can change them in Settings.
 | Keys | Action |
 | --- | --- |
 | Tap Option-Tab | Switch to the previous window. |
-| Hold Option and press Tab | Start to load the grid after 40 ms. Press Tab again to select the next window. Hold Tab to continue through the windows. |
+| Hold Option and press Tab | Show the grid after 40 ms. Press Tab again to select the next window. Hold Tab to continue through the windows. |
 | Shift-Option-Tab | Select the previous item. |
 | Option-` | Switch between the windows of the active app. Hold Option to show the grid. Add Shift to go back. |
 | Left or Right Arrow while you hold Option | Select the previous or next item. |
