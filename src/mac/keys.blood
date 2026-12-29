@@ -229,7 +229,7 @@ priv fn start_tap(status: Ref, keymap: u64) -> Tap needs { Menu, Mac, UI, Prefs,
     .Open
 }
 
-priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Matching, Login, Updates, Access, Apps, Keys, Tapping, Typing, Watching, Caps, Picker, Capture, objc.BlockSys, std.sys.Stdio } {
+priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Matching, Login, Updates, Install, Access, Apps, Keys, Tapping, Typing, Watching, Caps, Picker, Capture, objc.BlockSys, std.sys.Stdio } {
     let app = UI.shared(UI.application())
     let _ = UI.policy(app, 1)
     UI.launch(app)
@@ -240,13 +240,14 @@ priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Matching, Login, Updates
     let panel = make_panel()
     let keymap = std.hot.box_new_shared(Keyboard { keymap: .Off, taken: .None })
     let tap = Tap.Closed
-    let update: Option<Ref> = .None
+    let update = Update.Idle
     while true {
         let pool = UI.pool()
         defer UI.drain(pool)
         if tap is .Closed { tap = start_tap(status, keymap) }
-        if update is .Some(task) { update = finish_update_check(settings, task) }
-        let wait: Wait = if update is .Some(_) { .Seconds(0.25) } else if tap is .Closed { .Seconds(1.0) } else { .Forever }
+        update = continue_update(settings, update)
+        if update is .Restarting { return 0 }
+        let wait: Wait = if update is .Checking(_) { .Seconds(0.25) } else if tap is .Closed { .Seconds(1.0) } else { .Forever }
         let input = receive(wait)
         match input {
             .Forward | .Backward | .AppForward | .AppBackward => cycle(mut panel, keymap, input)
@@ -271,7 +272,7 @@ priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Matching, Login, Updates
             .ResetStyle => reset_style()
             .ChangeLogin => change_login(settings)
             .CheckUpdates => {
-                if update is .None { update = .Some(start_update_check(settings)) }
+                if update is .Idle { update = .Checking(start_update_check(settings)) }
             }
             .PickApps => pick_apps(settings)
             .RemoveApp => remove_app(settings)
