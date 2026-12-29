@@ -11,11 +11,11 @@ The apps and windows in this image are invented. Try the demo at [bloodtab.makar
 1. Download the zip file from the [latest GitHub release](https://github.com/zulfaza/bloodtab/releases/latest).
 2. Open the zip file. Move **BloodTab.app** to **Applications**.
 3. Open **BloodTab** from **Applications**.
-4. If macOS blocks the first launch, open **System Settings → Privacy & Security**. Click **Open Anyway**. Release builds have an ad hoc signature and no Apple notarization.
+4. If macOS blocks the first launch, open **System Settings → Privacy & Security**. Click **Open Anyway**. Release builds have a self-signed certificate and no Apple notarization.
 5. When BloodTab asks for permission, click **Open Settings**. Turn on **BloodTab** in the pane that opens (on macOS 27.3, **System & App Protection Override**). If it is missing, add **BloodTab** from **Applications** with **+**.
 6. For window previews, open **System Settings → Privacy & Security → Screen & System Audio Recording**. Turn on **BloodTab**. If it is missing, add **BloodTab** from **Applications** with **+**. Restart BloodTab if macOS asks.
 
-Without Screen & System Audio Recording access, the grid shows app icons. Keep only the copy in **Applications**. macOS can ask for permissions again after an update because release builds use an ad hoc signature.
+Without Screen & System Audio Recording access, the grid shows app icons. Keep only the copy in **Applications**. Releases up to 0.3.0 use a different signature, so macOS asks for permissions again when you update from them.
 
 ## Shortcuts
 
@@ -97,7 +97,9 @@ git push origin v0.1.0
 
 The `Release` workflow checks and builds the app on macOS 26. It sets the app version from the tag and uploads a zip file with its SHA-256 checksum.
 
-To make the same ad hoc build locally, run `./scripts/build-app.sh --release v0.1.0`.
+The workflow signs each release with the self-signed `BloodTab Release` certificate from the repository secrets `SIGNING_P12_BASE64` and `SIGNING_P12_PASSWORD`. Keep a backup of this certificate and use it for all releases. macOS and BloodTab use it to recognize an update.
+
+To make the same build locally, import the certificate into your keychain and run `./scripts/build-app.sh --release v0.1.0`.
 
 ## Measure
 
