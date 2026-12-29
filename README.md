@@ -17,6 +17,10 @@ The table shows the default shortcut. You can change it in Settings.
 | Tap Option-Tab | Switch to the previous window. |
 | Hold Option and press Tab | Start to load the grid after 40 ms. Press Tab again to select the next window. Hold Tab to continue through the windows. |
 | Shift-Option-Tab | Select the previous item. |
+| Left or Right Arrow while you hold Option | Select the previous or next item. |
+| Up or Down Arrow while you hold Option | Select the item in the row above or below. |
+| Return while you hold Option | Bring the selected window to the front immediately. |
+| Click a tile | Bring that window to the front immediately. |
 | Release Option | Bring the selected window to the front. |
 | Escape while you hold Option | Cancel the selection. |
 

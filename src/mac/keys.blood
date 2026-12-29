@@ -24,7 +24,7 @@ priv extern service Keys {
 priv enum Recorder { Switch, Back }
 
 @derive(Copy)
-priv enum Input { Forward, Backward, Cancel, Settings, Record(Recorder), ResetShortcuts, ResetStyle, ChangeLogin, CheckUpdates, TapClosed, Other }
+priv enum Input { Forward, Backward, Up, Down, Select, Click, Cancel, Settings, Record(Recorder), ResetShortcuts, ResetStyle, ChangeLogin, CheckUpdates, TapClosed, Other }
 
 @derive(Copy)
 priv enum Wait { Forever, Seconds(f64) }
@@ -52,11 +52,31 @@ priv fn receive(wait: Wait) -> Input needs { Keys, UI } {
             8 => .Backward
             9 => .Cancel
             10 => .TapClosed
+            11 => .Up
+            12 => .Down
+            13 => .Select
             _ => .Other
         }
     }
     Keys.send(UI.shared(UI.application()), event)
-    .Other
+    if Keys.event_type(event) == 2 { .Click } else { .Other }
+}
+
+@derive(Copy)
+priv struct Grid { count: u64, columns: u64 }
+
+priv fn move_selection(selected: u64, input: Input, grid: Grid) -> Option<u64> {
+    let Grid { count, columns } = grid
+    let rows = (count + columns - 1) / columns
+    let step: u64 = match input {
+        .Forward => return .Some((selected + 1) % count)
+        .Backward => return .Some((selected + count - 1) % count)
+        .Down => 1
+        .Up => rows - 1
+        _ => return .None
+    }
+    let target = (selected / columns + step) % rows * columns + selected % columns
+    .Some(if target < count { target } else { count - 1 })
 }
 
 @derive(Copy)
@@ -66,6 +86,7 @@ priv fn is_held(modifiers: u64) -> bool needs { Keys } { (Keys.flags(0) & modifi
 
 priv fn choose(panel: Panel, list: Vec<Choice>, start: Start) -> Option<u64> needs { UI, Capture, objc.BlockSys, Mac, Keys, Access } {
     let selected = start.selected
+    let grid = Grid { count: list.len(), columns: panel.style.columns }
     while is_held(start.held) {
         let started = std.perf.now_ns()
         let page = start_page(panel, list, selected)
@@ -94,12 +115,12 @@ priv fn choose(panel: Panel, list: Vec<Choice>, start: Start) -> Option<u64> nee
                     }
                 }
             }
-            match receive(.Seconds(0.005)) {
-                .Cancel => return .None
-                .Forward => selected = (selected + 1) % list.len()
-                .Backward => selected = (selected + list.len() - 1) % list.len()
-                .Settings | .Record(_) | .ResetShortcuts | .ResetStyle | .ChangeLogin | .CheckUpdates | .TapClosed | .Other => continue
-            }
+            let input = receive(.Seconds(0.005))
+            if input is .Cancel { return .None }
+            if input is .Select { return .Some(selected) }
+            if input is .Click && pointer is .Some(_) && hovered_tile(panel, UI.pointer(panel.window)) is .Some(i) { return .Some(page.first + i) }
+            let .Some(next) = move_selection(selected, input, grid) else { continue }
+            selected = next
             if selected < page.first || selected >= page.first + page_size(panel.style) { break }
             highlight(panel, selected)
         }
@@ -114,18 +135,18 @@ priv fn cycle(mut panel: Panel, keymap: u64, initial: Input) needs { Menu, Mac, 
     let shortcut = load_shortcut()
     let held = shortcut.held
     let bindings = shortcut_bindings(shortcut, load_back(shortcut))
-    store_keymap(keymap, .Grid { bindings, cancel: Combo { code: 53, modifiers: held } })
+    store_keymap(keymap, .Grid(bindings))
     defer store_keymap(keymap, .Switch(bindings))
+    let grid = Grid { count: list.len(), columns: panel.style.columns }
+    let accepted = false
     let opened = std.perf.now_ns()
-    while is_held(held) && std.perf.now_ns() - opened < 40000000 {
-        match receive(.Seconds(0.005)) {
-            .Cancel => return
-            .Forward => selected = (selected + 1) % list.len()
-            .Backward => selected = (selected + list.len() - 1) % list.len()
-            .Settings | .Record(_) | .ResetShortcuts | .ResetStyle | .ChangeLogin | .CheckUpdates | .TapClosed | .Other => continue
-        }
+    while !accepted && is_held(held) && std.perf.now_ns() - opened < 40000000 {
+        let input = receive(.Seconds(0.005))
+        if input is .Cancel { return }
+        accepted = input is .Select
+        selected = move_selection(selected, input, grid) ?? selected
     }
-    if is_held(held) {
+    if !accepted && is_held(held) {
         apply_style(mut panel, load_style())
         let choice = choose(panel, list, Start { selected, held })
         UI.hide(panel.window, .None)
@@ -133,7 +154,7 @@ priv fn cycle(mut panel: Panel, keymap: u64, initial: Input) needs { Menu, Mac, 
         let .Some(index) = choice else { return }
         selected = index
     }
-    if selected != 0 && !select_choice(list[selected]) { std.sys.Stdio.eprintln("Cannot focus this window.") }
+    if !select_choice(list[selected]) { std.sys.Stdio.eprintln("Cannot focus this window.") }
 }
 
 priv fn apply_shortcut(status: Ref, keymap: u64) needs { Menu, UI, Prefs, Form, Mac } {
@@ -158,7 +179,7 @@ priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Login, Updates, Access, 
     let status = status_menu(app)
     request_access(app)
     let panel = make_panel()
-    let keymap = std.hot.box_new_shared(Keymap.Off)
+    let keymap = std.hot.box_new_shared(Keyboard { keymap: .Off, taken: .None })
     let tap = Tap.Closed
     let update: Option<Ref> = .None
     while true {
@@ -197,7 +218,7 @@ priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Login, Updates, Access, 
                 tap = .Closed
                 Menu.title(status, text(c"BloodTab — Permission required"))
             }
-            .Cancel | .Other => continue
+            .Up | .Down | .Select | .Click | .Cancel | .Other => continue
         }
     }
     0

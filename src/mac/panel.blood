@@ -197,7 +197,7 @@ priv fn make_panel() -> Panel needs { UI, Access, Prefs, Capture } {
     UI.style(window, 128)
     UI.auto_hide(window, false)
     UI.level(window, 25)
-    UI.ignore(window, true)
+    UI.ignore(window, false)
     UI.opaque(window, false)
     UI.background(window, UI.clear(UI.color()))
     let root = UI.content(window)
