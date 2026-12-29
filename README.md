@@ -23,15 +23,15 @@ Default shortcuts are below. You can change them in Settings.
 
 | Keys | Action |
 | --- | --- |
-| Tap Option-Tab | Switch to the previous window. |
-| Hold Option, press Tab | Show the grid after 40 ms. Press or hold Tab to move forward. |
-| Shift-Option-Tab | Select the previous item. |
-| Option-\` | Switch windows of the active app (needs two or more windows). Hold Option to show the grid. Add Shift to go back. |
-| Arrow keys (hold Option) | Move left, right, up, or down in the grid. |
-| W, M, H, Q (hold Option) | Close window, minimize window, hide app, or quit app (not Finder). |
+| Tap Command-Tab | Switch to the previous window. |
+| Hold Command, press Tab | Show the grid after 40 ms. Press or hold Tab to move forward. |
+| Shift-Command-Tab | Select the previous item. |
+| Command-\` | Switch windows of the active app (needs two or more windows). Hold Command to show the grid. Add Shift to go back. |
+| Arrow keys (hold Command) | Move left, right, up, or down in the grid. |
+| W, M, H, Q (hold Command) | Close window, minimize window, hide app, or quit app (not Finder). |
 | Return or click a tile | Switch to the selected item immediately. |
-| Release Option | Switch to the selected item. |
-| Escape (hold Option) | Cancel. |
+| Release Command | Switch to the selected item. |
+| Escape (hold Command) | Cancel. |
 
 The grid lists visible windows first, minimized and hidden windows next, and apps without windows last. Select a minimized or hidden window to restore it. Select an app to open it.
 
