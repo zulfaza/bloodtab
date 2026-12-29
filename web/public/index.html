@@ -683,6 +683,7 @@ const busy = () => pressing || held === "KeyA" || !inView || performance.now() <
 function stopTour() {
   clearTimeout(tourTimer);
   tourTimer = 0;
+  if (held === "tour") held = "click";
   tourButton.textContent = "play the tour";
   status.removeAttribute("aria-live");
 }
@@ -922,11 +923,9 @@ const tapSame = () => {
 };
 let sameTaps = [];
 const sameStart = still ? undefined : whenVisible(sameApp, .6, () => { sameTaps = [600, 1500, 2400, 3300].map((time) => setTimeout(tapSame, time)); });
-const stopSame = () => {
-  sameStart?.disconnect();
-  sameTaps.forEach(clearTimeout);
-};
-sameKey.addEventListener("click", () => { stopSame(); tapSame(); });
+const stopSame = () => sameTaps.forEach(clearTimeout);
+sameApp.addEventListener("click", () => sameStart?.disconnect());
+sameKey.addEventListener("click", () => { sameStart?.disconnect(); stopSame(); tapSame(); });
 sameApp.addEventListener("pointerdown", stopSame);
 sameApp.addEventListener("click", (event) => {
   const target = event.target.closest(".tile");
@@ -983,7 +982,6 @@ function playLook() {
 }
 const lookStart = still ? undefined : whenVisible(form, .6, playLook);
 function stopLook() {
-  lookStart?.disconnect();
   if (!lookFrame) return;
   cancelAnimationFrame(lookFrame);
   lookFrame = 0;
@@ -991,6 +989,7 @@ function stopLook() {
   applyLook();
 }
 for (const type of ["pointerdown", "focusin"]) form.addEventListener(type, stopLook);
+for (const type of ["input", "focusin"]) form.addEventListener(type, () => lookStart?.disconnect());
 
 const numeral = /[\d.]+/;
 const counter = (node) => {
