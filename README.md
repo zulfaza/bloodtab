@@ -80,3 +80,13 @@ Quit BloodTab. Drag `build/BloodTab.app` to Applications. The first update from 
 Run `/Applications/BloodTab.app/Contents/MacOS/BloodTab --check` to measure the mean time for 100 window scans after one warm-up scan.
 
 Run `/Applications/BloodTab.app/Contents/MacOS/BloodTab --next` to switch once. It measures the time from the focus request until macOS lists the selected window first. It stops the check after 500 ms. This measurement excludes keyboard input and display refresh.
+
+### Compare BloodTab with DockDoor
+
+Start both apps from Applications. Set BloodTab to Option-Tab and DockDoor to Command-Tab. Close other copies. Give the terminal Accessibility access.
+
+Run `swift scripts/benchmark.swift`. Do not use the keyboard or mouse for about 30 seconds. The script sends both shortcuts and uses Escape to cancel each selection. A different shortcut or an interruption can change the active window.
+
+The script measures allocated app size in KiB and idle CPU use over five seconds. It measures the physical memory footprint and CPU time of each main process. It excludes helpers and WindowServer.
+
+After a warm-up, the script runs ten trials per app. Each trial holds the switcher shortcut for 700 ms and allows 400 ms for cancellation and recovery. CPU time covers the full trial. The script checks window bounds at intervals of at least 4 ms. The first result is the time from Tab to a new window in the macOS window list. The last change is a change in window bounds. Neither value measures when the previews finish drawing. Repeat the run if the script reports a miss.
