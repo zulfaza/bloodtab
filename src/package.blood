@@ -1,7 +1,7 @@
 Package {
     name: "bloodtab"
     entry: "bloodtab.main"
-    deps: [Dep { name: "objc", source: .Path { path: "vendor/objc" }, allow_ffi: true }]
+    deps: [Dep { name: "objc", allow_ffi: true }]
     ffi: Ffi {
         symbols: [
             "AXIsProcessTrusted"

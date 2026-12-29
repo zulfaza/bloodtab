@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 identity=$(git config --local --get bloodtab.signingIdentity || true)
 if ! printf '%s\n' "$identity" | grep -Eq '^[[:xdigit:]]{40}$'; then
     echo "Set bloodtab.signingIdentity to your personal certificate fingerprint. See README.md." >&2
@@ -9,10 +9,10 @@ fi
 app=build/BloodTab.app
 icons=build/BloodTab.iconset
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$icons"
-plutil -lint Info.plist
-cp Info.plist "$app/Contents/Info.plist"
-blood build --release -o "$app/Contents/MacOS/BloodTab"
-sips -s format png BloodTab.svg --out build/BloodTab.png >/dev/null
+plutil -lint src/mac/Info.plist
+cp src/mac/Info.plist "$app/Contents/Info.plist"
+blood build bloodtab.main --release -o "$app/Contents/MacOS/BloodTab"
+sips -s format png assets/icons/BloodTab.svg --out build/BloodTab.png >/dev/null
 for size in 16 32 128 256 512; do
     base="$icons/icon_${size}x${size}"
     sips -z "$size" "$size" build/BloodTab.png --out "$base.png" >/dev/null

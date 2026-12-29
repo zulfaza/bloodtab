@@ -1,1 +1,4 @@
-Workspace { members: [".", "vendor/objc"] }
+Workspace {
+    toolchain: "0.0.26"
+    members: ["pkg/objc", "src"]
+}

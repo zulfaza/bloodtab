@@ -26,6 +26,14 @@ BloodTab requests one image per visible window on the current page. It keeps the
 
 BloodTab uses the private macOS function `_AXUIElementGetWindow` to match a window to its Accessibility object. A macOS update can change this function. An app that does not support Accessibility can reject a switch.
 
+## Project layout
+
+- `src/cli` contains the entry point and command-line options.
+- `src/mac` contains the macOS app, window controls, and previews.
+- `pkg/objc` contains the local Blood package for callbacks.
+- `assets/icons` contains the app icons.
+- `scripts` contains the build script.
+
 ## Build
 
 Use [Blood 0.0.26 for macOS arm64](https://github.com/anomalyco/blood/releases/tag/v0.0.26) and the Xcode command line tools. Put the Blood compiler on your PATH.
@@ -43,7 +51,7 @@ Build the app with the same certificate for each update.
 ```sh
 blood check
 blood lint
-./build-app.sh
+./scripts/build-app.sh
 ```
 
 Quit BloodTab. Drag `build/BloodTab.app` to Applications. The first update from an ad hoc build can require new permissions. Keep the same signing identity and bundle identifier for later updates.
