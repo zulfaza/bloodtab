@@ -258,7 +258,7 @@ footer p a:hover { color: var(--bone); }
         <div id="switcher" role="group" aria-label="Window switcher demo"></div>
       </div>
     </div>
-    <p class="caption under">the windows and the Dock work too. <button id="reset" type="button">reset windows</button> <button id="tour" type="button">play the tour</button></p>
+    <p class="caption under">the windows and the Dock work too. <button id="reset" type="button">reset windows</button> <button id="tour" type="button" hidden>play the tour</button></p>
   </header>
 
   <section class="band">
@@ -487,11 +487,15 @@ const commandKey = find("#key-command");
 const tabKey = find("#key-tab");
 const narrow = matchMedia("(max-width: 700px)");
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const whenVisible = (node, threshold, run) => new IntersectionObserver((entries, observer) => {
-  if (!entries.some((entry) => entry.isIntersecting)) return;
-  observer.disconnect();
-  run();
-}, { threshold }).observe(node);
+const whenVisible = (node, threshold, run) => {
+  const observer = new IntersectionObserver((entries) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return;
+    observer.disconnect();
+    run();
+  }, { threshold });
+  observer.observe(node);
+  return observer;
+};
 
 const fresh = () => ({
   order: ["code", "tides", "notes", "cabin", "mail", "shell", "music"],
@@ -499,7 +503,7 @@ const fresh = () => ({
   running: ["Bracket", "Harbor", "Quill", "Post", "Conch", "Reel", "Daybook"],
 });
 let state = fresh();
-let held = "none"; // "none", "click", or "KeyA" while that key is down
+let held = "none"; // "none", "click", "tour", or "KeyA" while that key is down
 let grid = { kind: "closed" };
 
 const traffic = (action, x, w, mark) => `<i class="traffic" data-action="${action}" style="left:${((x - 10) / w) * 100}%;width:${(20 / w) * 100}%"><svg viewBox="0 0 20 20"><path d="${mark}"/></svg></i>`;
@@ -655,7 +659,7 @@ function reset() {
 
 const tourButton = find("#tour");
 const tourKey = (code) => () => { flash(find(`.keys [data-code="${code}"]`), 400); press(code); };
-const hold = () => { held = "click"; draw(); };
+const hold = () => { held = "tour"; draw(); };
 const tourSteps = [
   { wait: 900, run: hold },
   { wait: 600, run: () => tapTab(1) },
@@ -675,7 +679,7 @@ let tourTimer = 0;
 let quietAt = 0;
 let pressing = false;
 const touched = () => { quietAt = performance.now() + quietTime; };
-const busy = () => pressing || held === "KeyA" || !inView || performance.now() < quietAt || tourAreas.some((area) => area.querySelector(":focus-visible"));
+const busy = () => pressing || held === "KeyA" || !inView || performance.now() < quietAt || [switcher, find(".keys")].some((area) => area.querySelector(":focus-visible"));
 function stopTour() {
   clearTimeout(tourTimer);
   tourTimer = 0;
@@ -705,13 +709,14 @@ function playTour() {
 }
 function interact() {
   touched();
+  if (held === "tour") held = "click";
   if (!tourTimer) return;
   status.removeAttribute("aria-live");
   queueTour(tourSteps.length - 1);
 }
 tourButton.addEventListener("click", () => (tourTimer ? stopTour() : playTour()));
 desktop.addEventListener("pointermove", (event) => { if (event.movementX || event.movementY) touched(); });
-desktop.addEventListener("pointerdown", () => { pressing = true; });
+desktop.addEventListener("pointerdown", (event) => { pressing = event.button === 0; });
 for (const type of ["pointerup", "pointercancel"]) addEventListener(type, () => {
   if (!pressing) return;
   pressing = false;
@@ -720,7 +725,7 @@ for (const type of ["pointerup", "pointercancel"]) addEventListener(type, () => 
 for (const area of tourAreas) {
   area.addEventListener("pointerdown", interact);
   area.addEventListener("focusin", interact);
-  area.addEventListener("focusout", touched);
+  area.addEventListener("focusout", (event) => { if (!event.target.disabled) touched(); });
 }
 
 let inView = true;
@@ -744,7 +749,7 @@ addEventListener("keydown", (event) => {
     tapTab(event.shiftKey ? -1 : 1);
     return;
   }
-  const typed = keyIsHeld() || (event.code !== "Enter" && demoHasFocus());
+  const typed = keyIsHeld() || (held !== "tour" && event.code !== "Enter" && demoHasFocus());
   if (typed && press(event.code)) {
     event.preventDefault();
     interact();
@@ -882,7 +887,6 @@ layer.addEventListener("dblclick", (event) => {
 });
 desktop.addEventListener("pointerdown", (event) => {
   if (grid.kind === "closed" || event.target.closest(".window, #dock, .panel")) return;
-  interact();
   close("canceled. the same window stays in front.");
 });
 find("#reset").addEventListener("click", () => {
@@ -891,8 +895,9 @@ find("#reset").addEventListener("click", () => {
 });
 
 draw();
+tourButton.hidden = false;
 if (still) {
-  held = "click";
+  held = "tour";
   move(2);
 } else {
   playTour();
@@ -916,7 +921,11 @@ const tapSame = () => {
   selectSame(sameTiles.find((node) => !node.classList.contains("on")));
 };
 let sameTaps = [];
-const stopSame = () => sameTaps.forEach(clearTimeout);
+const sameStart = still ? undefined : whenVisible(sameApp, .6, () => { sameTaps = [600, 1500, 2400, 3300].map((time) => setTimeout(tapSame, time)); });
+const stopSame = () => {
+  sameStart?.disconnect();
+  sameTaps.forEach(clearTimeout);
+};
 sameKey.addEventListener("click", () => { stopSame(); tapSame(); });
 sameApp.addEventListener("pointerdown", stopSame);
 sameApp.addEventListener("click", (event) => {
@@ -925,7 +934,6 @@ sameApp.addEventListener("click", (event) => {
   stopSame();
   selectSame(target);
 });
-if (!still) whenVisible(sameApp, .6, () => { sameTaps = [600, 1500, 2400, 3300].map((time) => setTimeout(tapSame, time)); });
 
 const form = find("#look");
 const applyLook = () => {
@@ -973,7 +981,9 @@ function playLook() {
   };
   lookFrame = requestAnimationFrame(frame);
 }
+const lookStart = still ? undefined : whenVisible(form, .6, playLook);
 function stopLook() {
+  lookStart?.disconnect();
   if (!lookFrame) return;
   cancelAnimationFrame(lookFrame);
   lookFrame = 0;
@@ -981,7 +991,6 @@ function stopLook() {
   applyLook();
 }
 for (const type of ["pointerdown", "focusin"]) form.addEventListener(type, stopLook);
-if (!still) whenVisible(form, .6, playLook);
 
 const numeral = /[\d.]+/;
 const counter = (node) => {
