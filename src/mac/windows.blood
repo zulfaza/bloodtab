@@ -36,6 +36,7 @@ priv extern service Mac {
     fn string(allocator: u64, value: std.ffi.CStr, encoding: u32) -> Ref = "CFStringCreateWithCString"
     fn value(dict: Ref, key: Ref) -> Option<Ref> = "CFDictionaryGetValue"
     fn number(value: Ref, kind: i64, mut result: i32) -> bool = "CFNumberGetValue"
+    fn rect(dict: Ref, mut result: Rect) -> bool = "CGRectMakeWithDictionaryRepresentation"
     fn release(obj: Ref) = "CFRelease"
 }
 
@@ -50,7 +51,7 @@ priv fn integer(dict: Ref, field: Ref) -> Option<i32> needs { Mac } {
 }
 
 @derive(Copy)
-priv struct Window { pid: i32, id: u32, app: Ref, title: Option<Ref> }
+priv struct Window { pid: i32, id: u32, app: Ref, title: Option<Ref>, size: Option<Size> }
 
 @derive(Copy)
 priv enum Choice { Visible(Window), Concealed { window: Window, state: Concealment }, Application(Ref) }
@@ -158,6 +159,8 @@ priv fn snapshot() -> Vec<Window> needs { Mac, UI } {
     defer Mac.release(number)
     let title = key(c"kCGWindowName")
     defer Mac.release(title)
+    let bounds = key(c"kCGWindowBounds")
+    defer Mac.release(bounds)
     for i in 0..Mac.count(list) {
         let dict = Mac.item(list, i)
         if integer(dict, layer) != .Some(0) { continue }
@@ -171,7 +174,13 @@ priv fn snapshot() -> Vec<Window> needs { Mac, UI } {
         } else {
             .None
         }
-        result.push(Window { pid, id: id.to_u32(), app, title: caption })
+        let frame = Rect { x: 0.0, y: 0.0, width: 0.0, height: 0.0 }
+        let size: Option<Size> = if Mac.value(dict, bounds) is .Some(value) && Mac.rect(value, mut frame) {
+            .Some(Size { width: frame.width, height: frame.height })
+        } else {
+            .None
+        }
+        result.push(Window { pid, id: id.to_u32(), app, title: caption, size })
     }
     result
 }

@@ -105,7 +105,7 @@ priv fn collect_results(mut scan: Scan) -> bool needs { Capture, Mac, Access, UI
         for j in 0..Mac.count(entries) {
             let entry = Mac.item(entries, j)
             let .Some(id) = integer(entry, text(c"id")) else { continue }
-            let window = Window { pid, id: id.to_u32(), app, title: Mac.value(entry, text(c"title")) }
+            let window = Window { pid, id: id.to_u32(), app, title: Mac.value(entry, text(c"title")), size: .None }
             let minimized = integer(entry, text(c"minimized")) == .Some(1)
             if !has_window(scan.found, window.id) {
                 scan.found.push(.Concealed { window, state: if minimized { .Minimized } else { .Hidden } })

@@ -134,6 +134,7 @@ priv fn choose(panel: Panel, move list: Vec<Choice>, mut scan: Scan, start: Star
             }
             if !(page.state is .Done) && elapsed >= 1000000000 {
                 page.state = .Done
+                Capture.clear(panel.sources)
                 show_missing_icons(panel)
             }
             if pointer is .Some(previous) {

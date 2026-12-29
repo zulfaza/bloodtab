@@ -87,7 +87,7 @@ priv fn sample_choices(count: u64) -> Vec<Choice> needs { UI, Mac, Menu } {
         if list.len() == count { break }
         if Mac.policy(app) != 0 { continue }
         let title = if list.len() + 1 == count { c"Selected window" } else { c"Current window" }
-        list.push(.Visible(Window { pid: 0, id: 0, app, title: .Some(text(title)) }))
+        list.push(.Visible(Window { pid: 0, id: 0, app, title: .Some(text(title)), size: .None }))
     }
     list
 }
