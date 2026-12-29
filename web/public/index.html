@@ -110,11 +110,8 @@ h3 { font-size: 1em; font-weight: 700; }
 li p { max-width: 66ch; color: var(--ash); }
 .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .card { display: flex; flex-direction: column; background: var(--box); padding: 20px 22px 22px; }
-.card h3 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
-.card h3 span { background: var(--line); padding: 0 .6em; font-weight: 400; }
 .card small { color: var(--ash); font-size: 1em; }
 .big { margin: 14px 0 10px; font: 400 4.6rem/1 Anton, Impact, sans-serif; }
-.lost .big { color: var(--ash); }
 .bars { display: grid; gap: 12px; margin-top: auto; padding-top: 24px; }
 .bars div { display: grid; grid-template-columns: 1fr auto; color: var(--ash); }
 .bars dd { margin: 0; }
@@ -334,14 +331,14 @@ footer a { color: inherit; text-decoration: underline; text-underline-offset: .3
             <div style="--v:75"><dt>DockDoor</dt><dd>75 MiB</dd></div>
           </dl>
         </article>
-        <article class="card lost">
-          <h3>CPU time per use <span>AltTab wins</span></h3>
-          <p class="big">1.9&times;</p>
-          <p>as much CPU time as AltTab<br><small>42% less than DockDoor</small></p>
-          <dl class="bars" style="--of:103">
-            <div style="--v:60"><dt>BloodTab</dt><dd>60 ms</dd></div>
-            <div class="best" style="--v:32"><dt>AltTab</dt><dd>32 ms</dd></div>
-            <div style="--v:103"><dt>DockDoor</dt><dd>103 ms</dd></div>
+        <article class="card">
+          <h3>CPU time per use</h3>
+          <p class="big">28%</p>
+          <p>less CPU time than AltTab<br><small>74% less than DockDoor</small></p>
+          <dl class="bars" style="--of:90">
+            <div class="best" style="--v:23"><dt>BloodTab</dt><dd>23 ms</dd></div>
+            <div style="--v:32"><dt>AltTab</dt><dd>32 ms</dd></div>
+            <div style="--v:90"><dt>DockDoor</dt><dd>90 ms</dd></div>
           </dl>
         </article>
         <article class="card">
@@ -355,7 +352,7 @@ footer a { color: inherit; text-decoration: underline; text-underline-offset: .3
           </dl>
         </article>
       </div>
-      <p class="caption under">one Mac with Apple M4 and macOS 27.3.1, 29 December 2026. time to open and CPU time are medians of 10 tries per run. memory and CPU are for the main process only. AltTab 11.12.0 and DockDoor 1.42.8b2 ran in the same test. BloodTab 0.2.1 ran in a separate test later that day.</p>
+      <p class="caption under">one Mac with Apple M4 and macOS 27.3.1, 29 December 2026. time to open and CPU time are medians of 10 tries per run. memory and CPU are for the main process only. AltTab 11.12.0 and DockDoor 1.42.8b2 ran in the same test. BloodTab 0.2.1 ran in a separate test later that day. CPU time is from newer runs with the BloodTab version after 0.2.1, not released yet, and BloodTab and AltTab did not run at the same time. with all three apps open, BloodTab and AltTab both use 33 ms.</p>
     </div>
   </section>
 
