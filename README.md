@@ -29,9 +29,9 @@ The table shows the default shortcuts. You can change them in Settings.
 | Release Option | Bring the selected window to the front. |
 | Escape while you hold Option | Cancel the selection. |
 
-W, M, H and Q work after the grid appears. The grid stays open and shows the change. If an app asks to save your work, its window stays in the grid. Select it to answer. While the grid is open, other keys that you press with only the modifier keys of the shortcut do nothing.
+W, M, H and Q work after the grid appears. The grid stays open and shows the change. It closes when no visible window remains. M and H do nothing on a window that is already minimized or hidden. If an app asks to save your work, its window stays in the grid. Select it to answer. While the grid is open, other keys that you press with only the modifier keys of the shortcut do nothing.
 
-BloodTab lists visible windows in front-to-back order. Apps without a visible window appear last. Select one to open the app. Each page shows up to two rows. The default is four tiles per row.
+BloodTab lists visible windows in front-to-back order. Minimized windows and windows of hidden apps come next. Select one to restore it. Its tile shows the last preview, or the app icon if there is none. Apps without a window appear last. Select one to open the app. Each page shows up to two rows. The default is four tiles per row.
 
 ## Settings
 
@@ -49,7 +49,7 @@ macOS hides the keys from BloodTab while you type in a password field. The short
 
 To change the key that goes back, click **Go back** and press a key, with or without Shift. BloodTab uses it together with the modifier keys of each shortcut. The default is Shift with the shortcut. To restore it, press Shift and the main key.
 
-Two shortcuts cannot use the same keys. If your saved keys already use Option-`, **Switch in active app** shows **Not set** until you record a different shortcut. This shortcut does nothing if the active app has fewer than two visible windows on the current desktop.
+Two shortcuts cannot use the same keys. If your saved keys already use Option-`, **Switch in active app** shows **Not set** until you record a different shortcut. This shortcut does nothing if the active app has fewer than two windows on the current desktop, with minimized windows included.
 
 **Check for Updates** compares the app version with the latest [GitHub release](https://github.com/zulfaza/bloodtab/releases). If there is a newer version, it opens the release page. BloodTab does not check automatically.
 

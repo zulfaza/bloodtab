@@ -87,14 +87,13 @@ priv struct Start { selected: u64, held: u64, source: Source }
 
 priv fn is_held(modifiers: u64) -> bool needs { Keys } { (Keys.flags(0) & modifiers) == modifiers }
 
-priv fn choose(panel: Panel, move list: Vec<Choice>, start: Start) -> Option<Choice> needs { UI, Capture, objc.BlockSys, Mac, Keys, Access, Apps, Menu, Tapping, Typing, Updates, std.sys.Stdio } {
+priv fn choose(panel: Panel, move list: Vec<Choice>, mut scan: Scan, start: Start) -> Option<Choice> needs { UI, Form, Capture, objc.BlockSys, Mac, Keys, Access, Apps, Menu, Tapping, Typing, Updates, std.sys.Stdio } {
     let selected = start.selected
-    let removed = Vec<u32>.new()
     let acted = false
     let checked: u64 = 0
     while is_held(start.held) {
-        if acted && updated_choices(list, start.source, removed) is .Some(next) {
-            if next.len() == 0 { return .None }
+        if (collect_results(mut scan) || acted) && updated_choices(list, scan.found, start.source) is .Some(next) {
+            if next.len() == 0 || (has_visible(list) && !has_visible(next)) { return .None }
             selected = updated_selection(list, next, selected)
             list = next
         }
@@ -126,9 +125,10 @@ priv fn choose(panel: Panel, move list: Vec<Choice>, start: Start) -> Option<Cho
                     }
                 }
             }
+            if has_result(mut scan) { break }
             if acted && std.perf.now_ns() - checked >= 100000000 {
                 checked = std.perf.now_ns()
-                if updated_choices(list, start.source, removed) is .Some(_) { break }
+                if updated_choices(list, scan.found, start.source) is .Some(_) { break }
             }
             let input = receive(.Seconds(0.005))
             if input is .Cancel { return .None }
@@ -138,7 +138,7 @@ priv fn choose(panel: Panel, move list: Vec<Choice>, start: Start) -> Option<Cho
                     std.sys.Stdio.eprintln("Cannot change this item.")
                     continue
                 }
-                for id in removed_windows(action, list[selected], list) { removed.push(id) }
+                record_action(mut scan, action, list[selected], list)
                 acted = true
                 checked = 0
             }
@@ -152,7 +152,7 @@ priv fn choose(panel: Panel, move list: Vec<Choice>, start: Start) -> Option<Cho
     .Some(list[selected])
 }
 
-priv fn cycle(mut panel: Panel, keymap: u64, initial: Input) needs { Menu, Mac, UI, Prefs, Access, Apps, Keys, Tapping, Typing, Updates, Capture, objc.BlockSys, std.sys.Stdio } {
+priv fn cycle(mut panel: Panel, keymap: u64, initial: Input) needs { Menu, Mac, UI, Prefs, Form, Access, Apps, Keys, Tapping, Typing, Updates, Capture, objc.BlockSys, std.sys.Stdio } {
     let shortcuts = load_shortcuts()
     let in_app = initial is .AppForward || initial is .AppBackward
     let active = if in_app { shortcuts.app ?? shortcuts.windows } else { shortcuts.windows }
@@ -160,8 +160,18 @@ priv fn cycle(mut panel: Panel, keymap: u64, initial: Input) needs { Menu, Mac, 
         let .Some(app) = Mac.active(Menu.workspace(Menu.workspace_class())) else { return }
         .App(Mac.pid(app))
     } else { .AllApps }
-    let list = list_choices(snapshot(), source)
-    if list.len() < 2 { return }
+    let scan = start_scan(source)
+    defer Capture.release(scan.cache)
+    let list = list_choices(scan.found, source)
+    if list.len() < 2 {
+        let started = std.perf.now_ns()
+        while scan.pending.len() > 0 && std.perf.now_ns() - started < 200000000 {
+            let _ = collect_results(mut scan)
+            let _ = Mac.pause(1000)
+        }
+        list = list_choices(scan.found, source)
+        if list.len() < 2 { return }
+    }
     let selected = if initial is .Backward || initial is .AppBackward { list.len() - 1 } else { 1 }
     let held = active.forward.modifiers.to_u64()
     store_keymap(keymap, .Grid { active, shortcuts })
@@ -178,7 +188,7 @@ priv fn cycle(mut panel: Panel, keymap: u64, initial: Input) needs { Menu, Mac, 
     let target = list[selected]
     if !accepted && is_held(held) {
         apply_style(mut panel, load_style())
-        let choice = choose(panel, move list, Start { selected, held, source })
+        let choice = choose(panel, move list, mut scan, Start { selected, held, source })
         UI.hide(panel.window, .None)
         for tile in panel.tiles { UI.image(tile.preview, .None) }
         let .Some(chosen) = choice else { return }

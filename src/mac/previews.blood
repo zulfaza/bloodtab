@@ -126,7 +126,7 @@ priv fn preview_key(window: Window) -> Ref needs { Access, Capture } {
     Capture.identifier(Access.number_class(), window.pid.to_u64() * 4294967296 + window.id.to_u64())
 }
 
-priv fn start_page(panel: Panel, list: Vec<Choice>, selected: u64) -> Page needs { UI, Capture, Mac, Access, objc.BlockSys } {
+priv fn start_page(panel: Panel, list: Vec<Choice>, selected: u64) -> Page needs { UI, Form, Capture, Mac, Access, objc.BlockSys } {
     layout(panel, list, selected)
     let count = page_size(panel.style)
     let first = selected / count * count
@@ -135,14 +135,14 @@ priv fn start_page(panel: Panel, list: Vec<Choice>, selected: u64) -> Page needs
     let page = Page { priority: selected - first, ready: false, cache, titles: Vec<Tile>.new(), pending: Vec<Preview>.new(), state: .Done, first }
     for i in 0..count {
         if first + i >= list.len() { break }
-        let .Visible(window) = list[first + i] else { continue }
+        let .Some(window) = choice_window(list[first + i]) else { continue }
         let tile = panel.tiles[i]
         if allowed && Capture.get(panel.previews, preview_key(window)) is .Some(image) {
             let bounds = Capture.frame(tile.view)
             UI.position(tile.preview, Rect { x: 8.0, y: 8.0, width: bounds.width - 16.0, height: bounds.height - header_height(panel.style) - 16.0 })
             UI.image(tile.preview, .Some(image))
         }
-        if window.title is .None {
+        if window.title is .None && list[first + i] is .Visible(_) {
             page.titles.push(tile)
             read_title(cache, tile.title_key, window)
         }

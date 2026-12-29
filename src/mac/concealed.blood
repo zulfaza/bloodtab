@@ -1,0 +1,136 @@
+namespace bloodtab
+
+@derive(Copy)
+priv enum Concealment { Minimized, Hidden }
+
+priv struct Scan { cache: Ref, pending: Vec<Ref>, found: Vec<Choice> }
+
+priv fn read_attribute(element: Ref, name: std.ffi.CStr) -> Option<Ref> needs { Mac, Access } {
+    let field = key(name)
+    defer Mac.release(field)
+    let ptr: u64 = 0
+    if Access.attribute(element, field, mut ptr) == 0 { .Some(Ref { raw: ptr }) } else { .None }
+}
+
+priv fn is_window(element: Ref) -> bool needs { Mac, Access, UI, Updates } {
+    let .Some(role) = read_attribute(element, c"AXSubrole") else { return false }
+    defer Mac.release(role)
+    Updates.equals(role, text(c"AXStandardWindow")) || Updates.equals(role, text(c"AXDialog"))
+}
+
+priv fn is_minimized(element: Ref) -> bool needs { Mac, Access } {
+    let .Some(value) = read_attribute(element, c"AXMinimized") else { return false }
+    defer Mac.release(value)
+    let n: i32 = 0
+    Mac.number(value, 3, mut n) && n != 0
+}
+
+priv fn read_windows(app: Ref, hidden: bool, entries: Ref) needs { Mac, Access, UI, Updates, Form, Prefs } {
+    let .Some(windows) = read_attribute(app, c"AXWindows") else { return }
+    defer Mac.release(windows)
+    for i in 0..Mac.count(windows) {
+        let element = Mac.item(windows, i)
+        let minimized = is_minimized(element)
+        if !(hidden || minimized) || !is_window(element) { continue }
+        let id: u32 = 0
+        if Access.window_id(element, mut id) != 0 { continue }
+        let entry = UI.create(Prefs.dictionary())
+        defer Mac.release(entry)
+        Prefs.put(entry, UI.number(Access.number_class(), id.to_i32()), text(c"id"))
+        Prefs.put(entry, Access.boolean(Access.number_class(), minimized), text(c"minimized"))
+        if read_attribute(element, c"AXTitle") is .Some(title) {
+            if UI.length(title) > 0 { Prefs.put(entry, title, text(c"title")) }
+            Mac.release(title)
+        }
+        Form.push(entries, entry)
+    }
+}
+
+priv fn scan_app(cache: Ref, pid: i32, hidden: bool) needs { Capture, Mac, Access, UI, Updates, Form, Prefs, objc.BlockSys } {
+    let _ = Capture.retain(cache)
+    let block = Capture.worker { =>
+        let pool = UI.pool()
+        defer UI.drain(pool)
+        defer Capture.release(cache)
+        let app = Access.app(pid)
+        defer Mac.release(app)
+        let _ = Access.timeout(app, 0.15)
+        let entries = UI.create(Form.array_class())
+        defer Mac.release(entries)
+        read_windows(app, hidden, entries)
+        Capture.store(cache, entries, UI.number(Access.number_class(), pid))
+    }
+    Capture.submit(Capture.queue(33, 0), block)
+    objc.once_block_release(move block)
+}
+
+priv fn start_scan(source: Source) -> Scan needs { Capture, Mac, Access, UI, Updates, Form, Prefs, Menu, objc.BlockSys } {
+    let scan = Scan { cache: UI.create(Capture.cache_class()), pending: Vec<Ref>.new(), found: Vec<Choice>.new() }
+    let apps = Mac.apps(Menu.workspace(Menu.workspace_class()))
+    for i in 0..Mac.count(apps) {
+        let app = Mac.item(apps, i)
+        let pid = Mac.pid(app)
+        if Mac.policy(app) != 0 || (source is .App(only) && only != pid) { continue }
+        scan.pending.push(app)
+        scan_app(scan.cache, pid, UI.hidden(app))
+    }
+    scan
+}
+
+priv fn scan_result(scan: Scan, app: Ref) -> Option<Ref> needs { Capture, Mac, Access, UI } {
+    Capture.get(scan.cache, UI.number(Access.number_class(), Mac.pid(app)))
+}
+
+priv fn has_result(mut scan: Scan) -> bool needs { Capture, Mac, Access, UI } {
+    let i = scan.pending.len()
+    while i > 0 {
+        i -= 1
+        let .Some(entries) = scan_result(scan, scan.pending[i]) else { continue }
+        if Mac.count(entries) > 0 { return true }
+        let _ = scan.pending.try_remove(i)
+    }
+    false
+}
+
+priv fn collect_results(mut scan: Scan) -> bool needs { Capture, Mac, Access, UI } {
+    let before = scan.found.len()
+    let i = scan.pending.len()
+    while i > 0 {
+        i -= 1
+        let app = scan.pending[i]
+        let .Some(entries) = scan_result(scan, app) else { continue }
+        for j in 0..Mac.count(entries) {
+            let entry = Mac.item(entries, j)
+            let .Some(id) = integer(entry, text(c"id")) else { continue }
+            let window = Window { pid: Mac.pid(app), id: id.to_u32(), app, title: Mac.value(entry, text(c"title")) }
+            let minimized = integer(entry, text(c"minimized")) == .Some(1)
+            if !has_window(scan.found, window.id) {
+                scan.found.push(.Concealed { window, state: if minimized { .Minimized } else { .Hidden } })
+            }
+        }
+        let _ = scan.pending.try_remove(i)
+    }
+    scan.found.len() != before
+}
+
+priv fn restore(window: Window, state: Concealment) -> bool needs { Mac, Access } {
+    let app = Access.app(window.pid)
+    defer Mac.release(app)
+    let shown = Access.boolean(Access.number_class(), false)
+    let restored = match state {
+        .Hidden => {
+            let name = key(c"AXHidden")
+            defer Mac.release(name)
+            let _ = Access.timeout(app, 1.0)
+            Access.set(app, name, shown) == 0
+        }
+        .Minimized => {
+            let .Some(element) = find_window(app, window.id, 1.0) else { return false }
+            defer Mac.release(element)
+            let name = key(c"AXMinimized")
+            defer Mac.release(name)
+            Access.set(element, name, shown) == 0
+        }
+    }
+    restored && focus(window)
+}

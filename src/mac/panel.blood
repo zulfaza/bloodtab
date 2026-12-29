@@ -305,14 +305,18 @@ priv fn place_header(slot: Slot, style: Style) needs { UI } {
     UI.position(tile.title, Rect { x, y: center - (if both { 19.0 } else { 9.5 }), width, height: 19.0 })
 }
 
-priv fn populate(slot: Slot, choice: Choice, style: Style) needs { UI } {
+priv fn populate(slot: Slot, choice: Choice, style: Style) needs { UI, Form } {
     let tile = slot.tile
     let rect = slot.rect
     UI.hide_view(tile.view, false)
     UI.position(tile.view, rect)
     let w = rect.width
     let h = rect.height
-    let app = match choice { .Visible(window) => window.app, .Application(process) => process }
+    let app = match choice {
+        .Visible(window) => window.app
+        .Concealed { window, .. } => window.app
+        .Application(process) => process
+    }
     let icon = UI.icon(app)
     UI.image(tile.icon, icon)
     place_header(slot, style)
@@ -321,6 +325,11 @@ priv fn populate(slot: Slot, choice: Choice, style: Style) needs { UI } {
         .Visible(window) => {
             UI.set_font(tile.title, UI.regular(UI.font(), 14.0))
             UI.text(tile.title, window.title ?? text(c"Untitled"))
+        }
+        .Concealed { window, state } => {
+            UI.set_font(tile.title, UI.regular(UI.font(), 14.0))
+            let prefix = match state { .Minimized => c"Minimized — ", .Hidden => c"Hidden — " }
+            UI.text(tile.title, Form.append(text(prefix), window.title ?? text(c"Untitled")))
         }
         .Application(_) => {
             UI.set_font(tile.title, UI.convert(UI.fonts(UI.font_manager()), UI.regular(UI.font(), 14.0), 1))
@@ -331,10 +340,10 @@ priv fn populate(slot: Slot, choice: Choice, style: Style) needs { UI } {
     let area = room - 16.0
     let size = (if area < w - 16.0 { area } else { w - 16.0 }) * 0.72
     UI.position(tile.preview, Rect { x: (w - size) / 2.0, y: (room - size) / 2.0, width: size, height: size })
-    UI.image(tile.preview, if choice is .Application(_) { icon } else { .None })
+    UI.image(tile.preview, if choice is .Visible(_) { .None } else { icon })
 }
 
-priv fn layout(panel: Panel, list: Vec<Choice>, selected: u64) needs { UI } {
+priv fn layout(panel: Panel, list: Vec<Choice>, selected: u64) needs { UI, Form } {
     let style: view Style = panel.style
     let gap = style.spacing
     let margin = gap * 13.0 / 16.0

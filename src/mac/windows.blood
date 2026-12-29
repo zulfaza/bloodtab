@@ -45,32 +45,46 @@ priv fn integer(dict: Ref, field: Ref) -> Option<i32> needs { Mac } {
 priv struct Window { pid: i32, id: u32, app: Ref, title: Option<Ref> }
 
 @derive(Copy)
-priv enum Choice { Visible(Window), Application(Ref) }
+priv enum Choice { Visible(Window), Concealed { window: Window, state: Concealment }, Application(Ref) }
 
-priv fn choices(windows: Vec<Window>) -> Vec<Choice> needs { Menu, Mac } {
+@derive(Copy)
+priv enum Source { AllApps, App(i32) }
+
+priv fn choice_window(choice: Choice) -> Option<Window> {
+    match choice {
+        .Visible(window) => .Some(window)
+        .Concealed { window, .. } => .Some(window)
+        .Application(_) => .None
+    }
+}
+
+priv fn has_window(list: Vec<Choice>, id: u32) -> bool {
+    for item in list {
+        if choice_window(item) is .Some(window) && window.id == id { return true }
+    }
+    false
+}
+
+priv fn list_choices(found: Vec<Choice>, source: Source) -> Vec<Choice> needs { Menu, Mac, UI } {
     let list = Vec<Choice>.new()
-    for window in windows { list.push(.Visible(window)) }
+    for window in snapshot() {
+        if (source is .App(pid) && pid != window.pid) || has_window(found, window.id) { continue }
+        list.push(.Visible(window))
+    }
+    for item in found {
+        if choice_window(item) is .Some(window) && Mac.process(Mac.running_app(), window.pid) is .Some(_) { list.push(item) }
+    }
+    if source is .App(_) { return list }
+    let windows = list.len()
     let apps = Mac.apps(Menu.workspace(Menu.workspace_class()))
     for i in 0..Mac.count(apps) {
         let app = Mac.item(apps, i)
         if Mac.policy(app) != 0 { continue }
         let pid = Mac.pid(app)
-        let visible = for window in windows {
-            if window.pid == pid { break true }
+        let listed = for j in 0..windows {
+            if choice_window(list[j]) is .Some(window) && window.pid == pid { break true }
         } else { false }
-        if !visible { list.push(.Application(app)) }
-    }
-    list
-}
-
-@derive(Copy)
-priv enum Source { AllApps, App(i32) }
-
-priv fn list_choices(windows: Vec<Window>, source: Source) -> Vec<Choice> needs { Menu, Mac } {
-    let .App(pid) = source else { return choices(windows) }
-    let list = Vec<Choice>.new()
-    for window in windows {
-        if window.pid == pid { list.push(.Visible(window)) }
+        if !listed { list.push(.Application(app)) }
     }
     list
 }
@@ -78,6 +92,7 @@ priv fn list_choices(windows: Vec<Window>, source: Source) -> Vec<Choice> needs 
 priv fn select_choice(choice: Choice) -> bool needs { Menu, Mac, Access } {
     match choice {
         .Visible(window) => focus(window)
+        .Concealed { window, state } => restore(window, state)
         .Application(app) => {
             let .Some(url) = Mac.bundle(app) else { return false }
             Mac.open(Menu.workspace(Menu.workspace_class()), url)

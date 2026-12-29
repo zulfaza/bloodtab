@@ -64,67 +64,89 @@ priv fn quit_app(app: Ref) -> bool needs { Apps, UI, Updates } {
 }
 
 priv fn perform(action: Action, choice: Choice) -> bool needs { Apps, Mac, Access, UI, Updates } {
+    let app = match choice {
+        .Visible(window) => window.app
+        .Concealed { window, .. } => window.app
+        .Application(app) => app
+    }
+    if action is .Quit { return quit_app(app) }
+    let .Some(window) = choice_window(choice) else { return false }
+    if action is .Close { return close_window(window) }
+    if !(choice is .Visible(_)) { return false }
+    if action is .Minimize { minimize_window(window) } else { hide_app(window.pid) }
+}
+
+priv fn record_action(mut scan: Scan, action: Action, choice: Choice, list: Vec<Choice>) {
+    let .Some(target) = choice_window(choice) else { return }
+    match action {
+        .Minimize => scan.found.push(.Concealed { window: target, state: .Minimized })
+        .Hide => {
+            for item in list {
+                if item is .Visible(window) && window.pid == target.pid { scan.found.push(.Concealed { window, state: .Hidden }) }
+            }
+        }
+        .Close => {
+            for i in 0..scan.found.len() {
+                if choice_window(scan.found[i]) is .Some(window) && window.id == target.id {
+                    let _ = scan.found.try_remove(i)
+                    break
+                }
+            }
+        }
+        .Quit => {}
+    }
+}
+
+priv fn rank(choice: Choice) -> u8 {
     match choice {
-        .Visible(window) => match action {
-            .Close => close_window(window)
-            .Minimize => minimize_window(window)
-            .Hide => hide_app(window.pid)
-            .Quit => quit_app(window.app)
+        .Visible(_) => 0
+        .Concealed { .. } => 1
+        .Application(_) => 2
+    }
+}
+
+priv fn position(list: Vec<Choice>, choice: Choice) -> Option<u64> needs { Mac } {
+    for i in 0..list.len() {
+        if rank(list[i]) != rank(choice) { continue }
+        let same = match choice {
+            .Application(app) => list[i] is .Application(other) && Mac.pid(app) == Mac.pid(other)
+            _ => choice_window(choice) is .Some(window) && choice_window(list[i]) is .Some(other) && window.id == other.id
         }
-        .Application(app) => if action is .Quit { quit_app(app) } else { false }
+        if same { return .Some(i) }
     }
+    .None
 }
 
-priv fn removed_windows(action: Action, choice: Choice, list: Vec<Choice>) -> Vec<u32> {
-    let removed = Vec<u32>.new()
-    let .Visible(target) = choice else { return removed }
-    if action is .Minimize { removed.push(target.id) }
-    if action is .Hide {
-        for item in list {
-            if item is .Visible(window) && window.pid == target.pid { removed.push(window.id) }
-        }
-    }
-    removed
-}
-
-priv fn is_same(a: Choice, b: Choice) -> bool needs { Mac } {
-    match a {
-        .Visible(window) => if b is .Visible(other) { window.id == other.id } else { false }
-        .Application(app) => if b is .Application(other) { Mac.pid(app) == Mac.pid(other) } else { false }
-    }
-}
-
-priv fn contains_choice(list: Vec<Choice>, choice: Choice) -> bool needs { Mac } {
-    for item in list {
-        if is_same(item, choice) { return true }
-    }
-    false
-}
-
-priv fn updated_choices(list: Vec<Choice>, source: Source, removed: Vec<u32>) -> Option<Vec<Choice>> needs { Menu, Mac, UI } {
-    let windows = Vec<Window>.new()
-    for window in snapshot() {
-        let gone = for id in removed {
-            if id == window.id { break true }
-        } else { false }
-        if !gone { windows.push(window) }
-    }
-    let current = list_choices(windows, source)
+priv fn updated_choices(list: Vec<Choice>, found: Vec<Choice>, source: Source) -> Option<Vec<Choice>> needs { Menu, Mac, UI } {
+    let current = list_choices(found, source)
     let next = Vec<Choice>.new()
-    for item in list {
-        if contains_choice(current, item) { next.push(item) }
-    }
-    let kept = next.len()
-    for item in current {
-        if !contains_choice(list, item) { next.push(item) }
+    let kept: u64 = 0
+    let ranks: Vec<u8> = [0, 1, 2]
+    for group in ranks {
+        for item in list {
+            if rank(item) == group && position(current, item) is .Some(_) {
+                next.push(item)
+                kept += 1
+            }
+        }
+        for item in current {
+            if rank(item) == group && position(list, item) is .None { next.push(item) }
+        }
     }
     if kept == list.len() && next.len() == kept { .None } else { .Some(next) }
 }
 
 priv fn updated_selection(list: Vec<Choice>, next: Vec<Choice>, selected: u64) -> u64 needs { Mac } {
-    let index: u64 = 0
-    for i in 0..selected {
-        if contains_choice(next, list[i]) { index += 1 }
+    let group = rank(list[selected])
+    for i in selected..list.len() {
+        if rank(list[i]) == group && position(next, list[i]) is .Some(index) { return index }
     }
-    if index < next.len() { index } else { next.len() - 1 }
+    let i = selected
+    while i > 0 {
+        i -= 1
+        if rank(list[i]) == group && position(next, list[i]) is .Some(index) { return index }
+    }
+    0
 }
+
+priv fn has_visible(list: Vec<Choice>) -> bool { list.len() > 0 && list[0] is .Visible(_) }
