@@ -175,3 +175,7 @@ These projects inspired BloodTab:
 | <img src="web/public/credits/dockdoor.png" alt="DockDoor icon" width="48"> | [DockDoor](https://github.com/ejbills/DockDoor) | ejbills |
 
 The icons belong to their projects.
+
+## License
+
+BloodTab uses the [MIT License](LICENSE). It does not include the [AltTab and DockDoor icons](web/public/credits/NOTICE.txt) or the [website fonts](web/public/fonts). They keep their own licenses.
