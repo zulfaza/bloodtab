@@ -1,0 +1,132 @@
+namespace bloodtab
+
+priv extern service Install {
+    @objc_class("NSData")
+    fn data_class() -> Ref
+    @objc("dataWithContentsOfURL:")
+    fn download(cls: Ref, url: Ref) -> Option<Ref>
+    @objc("writeToURL:atomically:")
+    fn write(data: Ref, url: Ref, atomically: bool) -> bool
+    @objc("URLByAppendingPathComponent:")
+    fn join(url: Ref, name: Ref) -> Ref
+    @objc("URLForDirectory:inDomain:appropriateForURL:create:error:")
+    fn directory(files: Ref, kind: u64, domain: u64, target: Ref, create: bool, error: Option<Ref>) -> Option<Ref>
+    @objc("removeItemAtURL:error:")
+    fn remove(files: Ref, url: Ref, error: Option<Ref>) -> bool
+    @objc("replaceItemAtURL:withItemAtURL:backupItemName:options:resultingItemURL:error:")
+    fn replace(files: Ref, target: Ref, source: Ref, backup: Option<Ref>, options: u64, result: Option<Ref>, error: Option<Ref>) -> bool
+    @objc_class("NSTask")
+    fn task_class() -> Ref
+    @objc("setExecutableURL:")
+    fn executable(task: Ref, url: Ref)
+    @objc("setArguments:")
+    fn arguments(task: Ref, values: Ref)
+    @objc("launchAndReturnError:")
+    fn launch(task: Ref, error: Option<Ref>) -> bool
+    @objc("waitUntilExit")
+    fn wait(task: Ref)
+    @objc("terminationStatus")
+    fn exit_status(task: Ref) -> i32
+    fn running_code(flags: u32, mut code: u64) -> i32 = "SecCodeCopySelf"
+    fn requirement(code: Ref, flags: u32, mut requirement: u64) -> i32 = "SecCodeCopyDesignatedRequirement"
+    fn code_at(url: Ref, flags: u32, mut code: u64) -> i32 = "SecStaticCodeCreateWithPath"
+    fn check(code: Ref, flags: u32, requirement: Ref) -> i32 = "SecStaticCodeCheckValidity"
+}
+
+@derive(Copy)
+priv enum Installation { Installed, Failed(std.ffi.CStr) }
+
+priv fn start_tool(tool: std.ffi.CStr, arguments: Vec<Ref>) -> Option<Ref> needs { Install, UI, Form, Picker, Capture } {
+    let task = UI.create(Install.task_class())
+    let values = UI.create(Form.array_class())
+    defer Capture.release(values)
+    for argument in arguments { Form.push(values, argument) }
+    Install.executable(task, Picker.file(Picker.url_class(), text(tool)))
+    Install.arguments(task, values)
+    if Install.launch(task, .None) { return .Some(task) }
+    Capture.release(task)
+    .None
+}
+
+priv fn expand(archive: Ref, folder: Ref) -> bool needs { Install, UI, Form, Picker, Capture } {
+    let .Some(task) = start_tool(c"/usr/bin/ditto", [text(c"-x"), text(c"-k"), Picker.path(archive), Picker.path(folder)]) else { return false }
+    defer Capture.release(task)
+    Install.wait(task)
+    Install.exit_status(task) == 0
+}
+
+priv fn has_same_signer(app: Ref) -> bool needs { Install, Mac } {
+    let own: u64 = 0
+    if Install.running_code(0, mut own) != 0 { return false }
+    defer Mac.release(Ref { raw: own })
+    let requirement: u64 = 0
+    if Install.requirement(Ref { raw: own }, 0, mut requirement) != 0 { return false }
+    defer Mac.release(Ref { raw: requirement })
+    let code: u64 = 0
+    if Install.code_at(app, 0, mut code) != 0 { return false }
+    defer Mac.release(Ref { raw: code })
+    let strict_with_all_code: u32 = 0x19
+    Install.check(Ref { raw: code }, strict_with_all_code, Ref { raw: requirement }) == 0
+}
+
+priv fn has_version(app: Ref, version: Ref) -> bool needs { UI, Updates, Picker } {
+    let .Some(bundle) = Picker.bundle(Updates.bundle_class(), app) else { return false }
+    let .Some(found) = Updates.info(bundle, text(c"CFBundleShortVersionString")) else { return false }
+    Updates.equals(found, version)
+}
+
+priv fn archive_url(version: Ref) -> Ref needs { UI, Form, Menu } {
+    let folder = Form.append(text(c"https://github.com/zulfaza/bloodtab/releases/download/v"), version)
+    let name = Form.append(Form.append(text(c"/BloodTab-v"), version), text(c"-macos-arm64.zip"))
+    Menu.url(Menu.url_class(), Form.append(folder, name))
+}
+
+priv fn install_release(version: Ref) -> Installation needs { Install, UI, Form, Menu, Mac, Updates, Picker, Capture } {
+    let .Some(target) = Mac.bundle(Updates.main_bundle(Updates.bundle_class())) else { return .Failed(c"Cannot find the BloodTab app.") }
+    let files = Picker.files(Picker.files_class())
+    let .Some(folder) = Install.directory(files, 99, 1, target, true, .None) else {
+        return .Failed(c"Cannot replace this copy. Move BloodTab to Applications and try again.")
+    }
+    defer { let _ = Install.remove(files, folder, .None) }
+    let .Some(data) = Install.download(Install.data_class(), archive_url(version)) else {
+        return .Failed(c"Cannot download the update. Try again later.")
+    }
+    let archive = Install.join(folder, text(c"update.zip"))
+    if !Install.write(data, archive, true) || !expand(archive, folder) { return .Failed(c"Cannot open the update. Try again later.") }
+    let app = Install.join(folder, text(c"BloodTab.app"))
+    if !has_same_signer(app) { return .Failed(c"The update has a different signature. Install it from GitHub.") }
+    if !has_version(app, version) { return .Failed(c"The update has the wrong version. Install it from GitHub.") }
+    let new_metadata_only: u64 = 1
+    if !Install.replace(files, target, app, .None, new_metadata_only, .None, .None) {
+        return .Failed(c"Cannot replace this copy. Move BloodTab to Applications and try again.")
+    }
+    .Installed
+}
+
+priv fn start_install(version: Ref) -> Ref needs { Install, UI, Form, Menu, Mac, Updates, Picker, Capture, Keys, objc.BlockSys } {
+    let result = UI.create(Capture.cache_class())
+    let _ = Capture.retain(result)
+    let _ = Capture.retain(version)
+    let block = Capture.worker { =>
+        let pool = UI.pool()
+        defer UI.drain(pool)
+        defer Capture.release(result)
+        defer Capture.release(version)
+        match install_release(version) {
+            .Installed => Capture.store(result, version, text(c"installed"))
+            .Failed(reason) => Capture.store(result, text(reason), text(c"failed"))
+        }
+        wake()
+    }
+    Capture.submit(Capture.queue(0, 0), block)
+    objc.once_block_release(move block)
+    result
+}
+
+priv fn open_after_exit() -> bool needs { Install, UI, Form, Menu, Mac, Updates, Picker, Capture } {
+    let .Some(target) = Mac.bundle(Updates.main_bundle(Updates.bundle_class())) else { return false }
+    let script = text(c"while kill -0 $$PPID 2>/dev/null; do sleep 0.1; done; exec /usr/bin/open \"$$0\"")
+    let .Some(task) = start_tool(c"/bin/sh", [text(c"-c"), script, Picker.path(target)]) else { return false }
+    Capture.release(task)
+    true
+}

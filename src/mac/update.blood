@@ -36,7 +36,10 @@ priv extern service Updates {
 }
 
 @derive(Copy)
-priv enum Release { Current, Newer { version: Ref, page: Ref }, Missing, Failed }
+priv enum Release { Current, Newer(Ref), Missing, Failed }
+
+@derive(Copy)
+priv enum Update { Idle, Checking(Ref), Installing(Ref), Restarting }
 
 priv fn app_version() -> Ref needs { UI, Updates } {
     let bundle = Updates.main_bundle(Updates.bundle_class())
@@ -61,21 +64,42 @@ priv fn read_release(task: Ref) -> Release needs { UI, Updates } {
     if Updates.equals(tag, text(c"releases")) { return .Missing }
     let version = if Updates.starts_with(tag, text(c"v")) { Updates.suffix(tag, 1) } else { tag }
     let numeric: u64 = 64
-    if Updates.compare(version, app_version(), numeric) == 1 { .Newer { version, page } } else { .Current }
+    if Updates.compare(version, app_version(), numeric) == 1 { .Newer(version) } else { .Current }
 }
 
-priv fn finish_update_check(settings: SettingsWindow, task: Ref) -> Option<Ref> needs { UI, Form, Menu, Mac, Capture, Updates } {
-    if Updates.state(task) != 3 { return .Some(task) }
+priv fn finish_check(settings: SettingsWindow, task: Ref) -> Update needs { UI, Form, Menu, Mac, Capture, Updates, Install, Picker, Keys, objc.BlockSys } {
+    if Updates.state(task) != 3 { return .Checking(task) }
+    defer Capture.release(task)
     match read_release(task) {
         .Current => UI.text(settings.general_note, text(c"BloodTab is up to date."))
         .Missing => UI.text(settings.general_note, text(c"There are no releases yet."))
         .Failed => UI.text(settings.general_note, text(c"Cannot check for updates. Try again later."))
-        .Newer { version, page } => {
-            let message = Form.append(Form.append(text(c"Version "), version), text(c" is available. Download it from the page in your browser."))
-            UI.text(settings.general_note, message)
-            let _ = Mac.open(Menu.workspace(Menu.workspace_class()), page)
+        .Newer(version) => {
+            UI.text(settings.general_note, Form.append(Form.append(text(c"Installing version "), version), text(c"…")))
+            return .Installing(start_install(version))
         }
     }
-    Capture.release(task)
-    .None
+    .Idle
+}
+
+priv fn finish_install(settings: SettingsWindow, result: Ref) -> Update needs { UI, Form, Menu, Mac, Capture, Updates, Install, Picker } {
+    if Capture.get(result, text(c"failed")) is .Some(reason) {
+        UI.text(settings.general_note, reason)
+        Capture.release(result)
+        return .Idle
+    }
+    if Capture.get(result, text(c"installed")) is .None { return .Installing(result) }
+    Capture.release(result)
+    if open_after_exit() { return .Restarting }
+    UI.text(settings.general_note, text(c"The update is installed. Quit BloodTab and open it again."))
+    .Idle
+}
+
+priv fn continue_update(settings: SettingsWindow, update: Update) -> Update needs { UI, Form, Menu, Mac, Capture, Updates, Install, Picker, Keys, objc.BlockSys } {
+    match update {
+        .Checking(task) => finish_check(settings, task)
+        .Installing(result) => finish_install(settings, result)
+        .Idle => .Idle
+        .Restarting => .Restarting
+    }
 }
