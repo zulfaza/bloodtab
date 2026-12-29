@@ -124,6 +124,23 @@ priv extern service UI {
     fn utf8(cls: Ref, value: std.ffi.CStr) -> Ref
     @objc_class("NSString")
     fn string_class() -> Ref
+    fn find_class(name: Ref) -> Option<Ref> = "NSClassFromString"
+    @objc_class("NSVisualEffectView")
+    fn blur() -> Ref
+    @objc("setMaterial:")
+    fn material(view: Ref, material: i64)
+    @objc("setState:")
+    fn effect_state(view: Ref, state: i64)
+    @objc("setAlphaValue:")
+    fn alpha(view: Ref, value: f64)
+    @objc("colorWithAlphaComponent:")
+    fn fade(color: Ref, alpha: f64) -> Ref
+    @objc_class("NSAppearance")
+    fn appearance_class() -> Ref
+    @objc("appearanceNamed:")
+    fn appearance(cls: Ref, name: Ref) -> Ref
+    @objc("setAppearance:")
+    fn set_appearance(window: Ref, appearance: Ref)
 }
 
 priv fn text(value: std.ffi.CStr) -> Ref needs { UI } {
@@ -132,7 +149,21 @@ priv fn text(value: std.ffi.CStr) -> Ref needs { UI } {
 
 @derive(Copy)
 priv struct Tile { cache_key: Ref, title_key: Ref, view: Ref, icon: Ref, name: Ref, title: Ref, preview: Ref }
-priv struct Panel { window: Ref, tiles: Vec<Tile> }
+priv struct Panel {
+    window: Ref
+    blur: Ref
+    glass: Option<Ref>
+    shade: Ref
+    tiles: Vec<Tile>
+    style: Style
+}
+
+priv fn page_size(style: Style) -> u64 { style.columns * 2 }
+
+priv fn header_height(style: Style) -> f64 {
+    let labels = if style.name && style.title { 32.0 } else { 20.0 }
+    10.0 + (if style.icon > labels { style.icon } else { labels })
+}
 
 priv fn color(r: f64, g: f64, b: f64) -> Ref needs { UI } {
     UI.rgb(UI.color(), r, g, b, 1.0)
@@ -155,7 +186,7 @@ priv fn label(parent: Ref, font: Ref, tint: Ref) -> Ref needs { UI } {
     field
 }
 
-priv fn make_panel() -> Panel needs { UI, Access } {
+priv fn make_panel() -> Panel needs { UI, Access, Prefs } {
     let window = UI.create(UI.panel())
     UI.style(window, 128)
     UI.auto_hide(window, false)
@@ -164,12 +195,24 @@ priv fn make_panel() -> Panel needs { UI, Access } {
     UI.opaque(window, false)
     UI.background(window, UI.clear(UI.color()))
     let root = UI.content(window)
-    let layer = rounded(root, 12.0)
-    UI.background(layer, UI.cg(color(0.12, 0.12, 0.125)))
-    UI.border_width(layer, 1.0)
-    UI.border(layer, UI.cg(color(0.21, 0.21, 0.22)))
+    UI.border_width(rounded(root, 12.0), 1.0)
+    let blur = UI.create(UI.blur())
+    UI.material(blur, 13)
+    UI.effect_state(blur, 1)
+    UI.add(root, blur)
+    let glass: Option<Ref> = match UI.find_class(text(c"NSGlassEffectView")) {
+        .Some(cls) => {
+            let view = UI.create(cls)
+            UI.add(root, view)
+            .Some(view)
+        }
+        .None => .None
+    }
+    let shade = UI.create(UI.view())
+    UI.backed(shade, true)
+    UI.add(root, shade)
     let tiles = Vec<Tile>.new()
-    for index in 0..8 {
+    for index in 0..16 {
         let title_key = UI.number(Access.number_class(), -1 - index.to_i32())
         let cache_key = UI.number(Access.number_class(), index.to_i32())
         let view = UI.create(UI.view())
@@ -185,23 +228,70 @@ priv fn make_panel() -> Panel needs { UI, Access } {
         UI.add(view, preview)
         tiles.push(Tile { cache_key, title_key, view, icon, name, title, preview })
     }
-    Panel { window, tiles }
+    Panel { window, blur, glass, shade, tiles, style: load_style() }
+}
+
+priv fn apply_style(mut panel: Panel, move next: Style) needs { UI } {
+    panel.style = next
+    let style: view Style = panel.style
+    let dark = style.dark
+    let name = if dark { c"NSAppearanceNameDarkAqua" } else { c"NSAppearanceNameAqua" }
+    UI.set_appearance(panel.window, UI.appearance(UI.appearance_class(), text(name)))
+    let root = UI.layer(UI.content(panel.window))
+    UI.radius(root, style.radius + 2.0)
+    UI.border(root, UI.cg(if dark { color(0.21, 0.21, 0.22) } else { color(0.80, 0.80, 0.82) }))
+    UI.hide_view(panel.blur, !(style.background is .Frosted))
+    if panel.glass is .Some(glass) {
+        UI.hide_view(glass, !(style.background is .Glass))
+        UI.radius(glass, style.radius + 2.0)
+    }
+    let base = if dark { color(0.12, 0.12, 0.125) } else { color(0.96, 0.96, 0.97) }
+    UI.background(UI.layer(panel.shade), UI.cg(UI.fade(base, style.opacity)))
+    let primary = if dark { color(0.94, 0.94, 0.95) } else { color(0.10, 0.10, 0.11) }
+    let secondary = if dark { color(0.69, 0.69, 0.71) } else { color(0.36, 0.36, 0.38) }
+    for tile in panel.tiles {
+        UI.radius(UI.layer(tile.view), style.radius)
+        UI.radius(UI.layer(tile.preview), if style.radius > 3.0 { style.radius - 3.0 } else { 0.0 })
+        UI.tint(tile.name, primary)
+        UI.tint(tile.title, secondary)
+        UI.hide_view(tile.name, !style.name)
+        UI.hide_view(tile.title, !style.title)
+    }
 }
 
 priv fn highlight(panel: Panel, selected: u64) needs { UI } {
-    for i in 0..panel.tiles.len() {
+    let style: view Style = panel.style
+    let neutral = if style.dark { color(0.20, 0.20, 0.21) } else { color(0.82, 0.82, 0.84) }
+    for i in 0..page_size(style) {
         let layer = UI.layer(panel.tiles[i].view)
-        let active = i == selected % panel.tiles.len()
-        let fill = if active { color(0.115, 0.26, 0.46) } else { color(0.12, 0.12, 0.125) }
-        let edge = if active { color(0.04, 0.49, 1.0) } else { color(0.20, 0.20, 0.21) }
+        let active = i == selected % page_size(style)
+        let bordered = active && style.border
+        let fill = if active { UI.fade(style.highlight, 0.36) } else { UI.clear(UI.color()) }
+        let edge = if bordered { style.highlight } else { neutral }
+        UI.alpha(panel.tiles[i].view, if active { 1.0 } else { style.unselected })
         UI.background(layer, UI.cg(fill))
         UI.border(layer, UI.cg(edge))
-        UI.border_width(layer, if active { 3.0 } else { 1.5 })
+        UI.border_width(layer, if bordered { 3.0 } else { 1.5 })
     }
     UI.flush(UI.transaction())
 }
 
-priv fn populate(tile: Tile, choice: Choice, rect: Rect) needs { UI } {
+priv struct Slot { tile: Tile, rect: Rect }
+
+priv fn place_header(slot: Slot, style: Style) needs { UI } {
+    let tile = slot.tile
+    let center = slot.rect.height - (header_height(style) + 10.0) / 2.0
+    let x = style.icon + 12.0
+    let width = slot.rect.width - x - 10.0
+    let both = style.name && style.title
+    UI.position(tile.icon, Rect { x: 8.0, y: center - style.icon / 2.0, width: style.icon, height: style.icon })
+    UI.position(tile.name, Rect { x, y: center - (if both { 2.0 } else { 10.5 }), width, height: 21.0 })
+    UI.position(tile.title, Rect { x, y: center - (if both { 19.0 } else { 9.5 }), width, height: 19.0 })
+}
+
+priv fn populate(slot: Slot, choice: Choice, style: Style) needs { UI } {
+    let tile = slot.tile
+    let rect = slot.rect
     UI.hide_view(tile.view, false)
     UI.position(tile.view, rect)
     let w = rect.width
@@ -209,9 +299,7 @@ priv fn populate(tile: Tile, choice: Choice, rect: Rect) needs { UI } {
     let app = match choice { .Visible(window) => window.app, .Application(process) => process }
     let icon = UI.icon(app)
     UI.image(tile.icon, icon)
-    UI.position(tile.icon, Rect { x: 8.0, y: h - 42.0, width: 32.0, height: 32.0 })
-    UI.position(tile.name, Rect { x: 44.0, y: h - 28.0, width: w - 54.0, height: 21.0 })
-    UI.position(tile.title, Rect { x: 44.0, y: h - 45.0, width: w - 54.0, height: 19.0 })
+    place_header(slot, style)
     UI.text(tile.name, UI.name(app) ?? text(c"Application"))
     match choice {
         .Visible(window) => {
@@ -223,34 +311,49 @@ priv fn populate(tile: Tile, choice: Choice, rect: Rect) needs { UI } {
             UI.text(tile.title, text(c"No Visible Windows"))
         }
     }
-    let size = (h - 60.0) * 0.72
-    UI.position(tile.preview, Rect { x: (w - size) / 2.0, y: (h - 44.0 - size) / 2.0, width: size, height: size })
+    let room = h - header_height(style)
+    let area = room - 16.0
+    let size = (if area < w - 16.0 { area } else { w - 16.0 }) * 0.72
+    UI.position(tile.preview, Rect { x: (w - size) / 2.0, y: (room - size) / 2.0, width: size, height: size })
     UI.image(tile.preview, if choice is .Application(_) { icon } else { .None })
 }
 
 priv fn layout(panel: Panel, list: Vec<Choice>, selected: u64) needs { UI } {
+    let style: view Style = panel.style
+    let gap = style.spacing
+    let margin = gap * 13.0 / 16.0
     let screen = UI.bounds(UI.screen(UI.screen_class()))
-    let columns = if list.len() < 4 { list.len() } else { 4 }
-    let rows: u64 = if list.len() > 4 { 2 } else { 1 }
-    let available = (screen.width * 0.91 - 10.0) / columns.to_f64() - 16.0
-    let max_height = (screen.height * 0.90 - 10.0) / rows.to_f64() - 16.0
-    let w = if available < 396.0 { available } else { 396.0 }
-    let h = if w * 0.75 < max_height { w * 0.75 } else { max_height }
-    let width = (w + 16.0) * columns.to_f64() + 10.0
-    let height = (h + 16.0) * rows.to_f64() + 10.0
+    let columns = if list.len() < style.columns { list.len() } else { style.columns }
+    let rows: u64 = if list.len() > style.columns { 2 } else { 1 }
+    let x_gaps = 2.0 * margin + gap * (columns - 1).to_f64()
+    let y_gaps = 2.0 * margin + gap * (rows - 1).to_f64()
+    let max_width = (screen.width * 0.91 - x_gaps) / columns.to_f64()
+    let max_height = (screen.height * 0.90 - y_gaps) / rows.to_f64()
+    let header = header_height(style)
+    let wanted = style.preview.width + 16.0
+    let w = if wanted < max_width { wanted } else { max_width }
+    let scaled = (w - 16.0) * style.preview.height / style.preview.width + header + 16.0
+    let h = if scaled < max_height { scaled } else { max_height }
+    let width = w * columns.to_f64() + x_gaps
+    let height = h * rows.to_f64() + y_gaps
     let x = screen.x + (screen.width - width) / 2.0
     let y = screen.y + (screen.height - height) / 2.0
     UI.frame(panel.window, Rect { x, y, width, height }, false)
-    let first = selected / panel.tiles.len() * panel.tiles.len()
+    let full = Rect { x: 0.0, y: 0.0, width, height }
+    UI.position(panel.blur, full)
+    UI.position(panel.shade, full)
+    if panel.glass is .Some(glass) { UI.position(glass, full) }
+    let count = page_size(style)
+    let first = selected / count * count
     for i in 0..panel.tiles.len() {
         let tile = panel.tiles[i]
-        if first + i >= list.len() {
+        if i >= count || first + i >= list.len() {
             UI.hide_view(tile.view, true)
             continue
         }
-        let left = 13.0 + (i % columns).to_f64() * (w + 16.0)
-        let bottom = height - 13.0 - h - (i / columns).to_f64() * (h + 16.0)
-        populate(tile, list[first + i], Rect { x: left, y: bottom, width: w, height: h })
+        let left = margin + (i % columns).to_f64() * (w + gap)
+        let bottom = height - margin - h - (i / columns).to_f64() * (h + gap)
+        populate(Slot { tile, rect: Rect { x: left, y: bottom, width: w, height: h } }, list[first + i], style)
     }
     highlight(panel, selected)
 }

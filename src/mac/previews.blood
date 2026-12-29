@@ -75,6 +75,7 @@ priv struct Preview {
     view: Ref
     image_view: Ref
     size: Size
+    header: f64
 }
 
 @derive(Copy)
@@ -116,10 +117,11 @@ priv fn read_title(cache: Ref, token: Ref, window: Window) needs { Capture, Mac,
 
 priv fn start_page(panel: Panel, list: Vec<Choice>, selected: u64) -> Page needs { UI, Capture, Mac, Access, objc.BlockSys } {
     layout(panel, list, selected)
-    let first = selected / panel.tiles.len() * panel.tiles.len()
+    let count = page_size(panel.style)
+    let first = selected / count * count
     let cache = UI.create(Capture.cache_class())
     let page = Page { cache, titles: Vec<Tile>.new(), pending: Vec<Preview>.new(), state: .Done, first }
-    for i in 0..panel.tiles.len() {
+    for i in 0..count {
         if first + i >= list.len() { break }
         let .Visible(window) = list[first + i] else { continue }
         if window.title is .None {
@@ -139,11 +141,14 @@ priv fn start_page(panel: Panel, list: Vec<Choice>, selected: u64) -> Page needs
     page
 }
 
-priv fn request_image(cache: Ref, window: Ref, tile: Tile) -> Preview needs { UI, Capture, objc.BlockSys } {
+priv struct Request { cache: Ref, window: Ref, tile: Tile, header: f64 }
+
+priv fn request_image(request: Request) -> Preview needs { UI, Capture, objc.BlockSys } {
+    let Request { cache, window, tile, header } = request
     let frame = Capture.frame(window)
     let bounds = Capture.frame(tile.view)
     let sx = (bounds.width - 16.0) / frame.width
-    let sy = (bounds.height - 58.0) / frame.height
+    let sy = (bounds.height - header - 16.0) / frame.height
     let scale = if sx < sy { sx } else { sy }
     let size = Size { width: frame.width * scale, height: frame.height * scale }
     let filter = Capture.filter(Capture.alloc(Capture.filter_class()), window)
@@ -157,7 +162,7 @@ priv fn request_image(cache: Ref, window: Ref, tile: Tile) -> Preview needs { UI
     let block = save_result(cache, tile.cache_key)
     Capture.capture(Capture.manager(), filter, config, block)
     objc.once_block_release(move block)
-    Preview { key: tile.cache_key, view: tile.view, image_view: tile.preview, size }
+    Preview { key: tile.cache_key, view: tile.view, image_view: tile.preview, size, header }
 }
 
 priv fn show_missing_icons(panel: Panel) needs { UI } {
@@ -186,7 +191,7 @@ priv fn update_page(mut page: Page, panel: Panel, list: Vec<Choice>) needs { UI,
         let windows = Capture.windows(content)
         for i in 0..Mac.count(windows) {
             let window = Mac.item(windows, i)
-            for j in 0..panel.tiles.len() {
+            for j in 0..page_size(panel.style) {
                 if page.first + j >= list.len() { break }
                 let .Visible(target) = list[page.first + j] else { continue }
                 if target.id != Capture.id(window) { continue }
@@ -196,7 +201,7 @@ priv fn update_page(mut page: Page, panel: Panel, list: Vec<Choice>) needs { UI,
                 }
                 let frame = Capture.frame(window)
                 if frame.width >= 1.0 && frame.height >= 1.0 {
-                    page.pending.push(request_image(page.cache, window, panel.tiles[j]))
+                    page.pending.push(request_image(Request { cache: page.cache, window, tile: panel.tiles[j], header: header_height(panel.style) }))
                 }
                 break
             }
@@ -212,7 +217,7 @@ priv fn update_page(mut page: Page, panel: Panel, list: Vec<Choice>) needs { UI,
         let bounds = Capture.frame(entry.view)
         let size = entry.size
         let x = (bounds.width - size.width) / 2.0
-        let y = (bounds.height - 42.0 - size.height) / 2.0
+        let y = (bounds.height - entry.header - size.height) / 2.0
         let image = Capture.image(Capture.alloc(Capture.image_class()), raw, size)
         UI.position(entry.image_view, Rect { x, y, width: size.width, height: size.height })
         UI.image(entry.image_view, .Some(image))

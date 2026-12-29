@@ -25,7 +25,7 @@ priv fn switch_once(list: Vec<Window>) -> u8 needs { Mac, UI, Access, std.sys.St
 }
 
 pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
-    provide { Mac, Access, UI, Keys, Menu, Capture, objc.BlockSys } {
+    provide { Mac, Access, UI, Prefs, Form, Keys, Typing, Menu, Capture, objc.BlockSys } {
         let pool = UI.pool()
         defer UI.drain(pool)
         let args = std.os.args()

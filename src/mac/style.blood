@@ -1,0 +1,172 @@
+namespace bloodtab
+
+priv extern service Prefs {
+    @objc_class("NSUserDefaults")
+    fn class() -> Ref
+    @objc("standardUserDefaults")
+    fn shared(cls: Ref) -> Ref
+    @objc("registerDefaults:")
+    fn register(prefs: Ref, values: Ref)
+    @objc("integerForKey:")
+    fn integer(prefs: Ref, key: Ref) -> i64
+    @objc("doubleForKey:")
+    fn number(prefs: Ref, key: Ref) -> f64
+    @objc("boolForKey:")
+    fn enabled(prefs: Ref, key: Ref) -> bool
+    @objc("dataForKey:")
+    fn data(prefs: Ref, key: Ref) -> Option<Ref>
+    @objc("stringForKey:")
+    fn string(prefs: Ref, key: Ref) -> Option<Ref>
+    @objc_class("NSMutableDictionary")
+    fn dictionary() -> Ref
+    @objc("setObject:forKey:")
+    fn put(dictionary: Ref, value: Ref, key: Ref)
+    @objc("numberWithDouble:")
+    fn boxed(cls: Ref, value: f64) -> Ref
+    @objc_class("NSKeyedArchiver")
+    fn archiver() -> Ref
+    @objc("archivedDataWithRootObject:requiringSecureCoding:error:")
+    fn archive(cls: Ref, value: Ref, secure: bool, error: Option<Ref>) -> Ref
+    @objc_class("NSValueTransformer")
+    fn transformers() -> Ref
+    @objc("valueTransformerForName:")
+    fn transformer(cls: Ref, name: Ref) -> Ref
+    @objc("transformedValue:")
+    fn transform(transformer: Ref, value: Ref) -> Option<Ref>
+    @objc("effectiveAppearance")
+    fn appearance(app: Ref) -> Ref
+    @objc("name")
+    fn appearance_name(appearance: Ref) -> Ref
+    @objc("containsString:")
+    fn contains(value: Ref, part: Ref) -> bool
+}
+
+@derive(Copy)
+priv enum Setting {
+    PreviewWidth
+    PreviewHeight
+    LockAspectRatio
+    MaxColumns
+    Background
+    BackgroundOpacity
+    Theme
+    Spacing
+    CornerRadius
+    UnselectedOpacity
+    HighlightColor
+    SelectionBorder
+    AppName
+    WindowTitle
+    IconSize
+    ShortcutKey
+    ShortcutModifiers
+    ShortcutLabel
+}
+
+priv fn setting_key(setting: Setting) -> Ref needs { UI } {
+    text(match setting {
+        .PreviewWidth => c"previewWidth"
+        .PreviewHeight => c"previewHeight"
+        .LockAspectRatio => c"lockAspectRatio"
+        .MaxColumns => c"maxColumns"
+        .Background => c"backgroundStyle"
+        .BackgroundOpacity => c"backgroundOpacity"
+        .Theme => c"theme"
+        .Spacing => c"spacing"
+        .CornerRadius => c"cornerRadius"
+        .UnselectedOpacity => c"unselectedOpacity"
+        .HighlightColor => c"highlightColor"
+        .SelectionBorder => c"showSelectionBorder"
+        .AppName => c"showAppName"
+        .WindowTitle => c"showWindowTitle"
+        .IconSize => c"iconSize"
+        .ShortcutKey => c"shortcutKey"
+        .ShortcutModifiers => c"shortcutModifiers"
+        .ShortcutLabel => c"shortcutLabel"
+    })
+}
+
+@derive(Copy)
+priv enum Background { Solid, Frosted, Glass }
+
+priv struct Style {
+    preview: Size
+    columns: u64
+    background: Background
+    opacity: f64
+    dark: bool
+    spacing: f64
+    radius: f64
+    unselected: f64
+    highlight: Ref
+    border: bool
+    name: bool
+    title: bool
+    icon: f64
+}
+
+priv fn register_defaults() needs { UI, Prefs, Access } {
+    let values = UI.create(Prefs.dictionary())
+    let numbers: Vec<(Setting, f64)> = [
+        (Setting.PreviewWidth, 380.0)
+        (Setting.PreviewHeight, 237.5)
+        (Setting.LockAspectRatio, 1.0)
+        (Setting.MaxColumns, 4.0)
+        (Setting.Background, 0.0)
+        (Setting.BackgroundOpacity, 1.0)
+        (Setting.Theme, 2.0)
+        (Setting.Spacing, 16.0)
+        (Setting.CornerRadius, 10.0)
+        (Setting.UnselectedOpacity, 1.0)
+        (Setting.SelectionBorder, 1.0)
+        (Setting.AppName, 1.0)
+        (Setting.WindowTitle, 1.0)
+        (Setting.IconSize, 32.0)
+    ]
+    for entry in numbers {
+        Prefs.put(values, Prefs.boxed(Access.number_class(), entry.1), setting_key(entry.0))
+    }
+    let highlight = Prefs.archive(Prefs.archiver(), color(0.04, 0.49, 1.0), true, .None)
+    Prefs.put(values, highlight, setting_key(.HighlightColor))
+    Prefs.register(Prefs.shared(Prefs.class()), values)
+}
+
+priv fn load_style() -> Style needs { UI, Prefs } {
+    let prefs = Prefs.shared(Prefs.class())
+    let width = std.num.clamp(Prefs.number(prefs, setting_key(.PreviewWidth)), 100.0, 600.0)
+    let height = if Prefs.enabled(prefs, setting_key(.LockAspectRatio)) {
+        width / 1.6
+    } else {
+        std.num.clamp(Prefs.number(prefs, setting_key(.PreviewHeight)), 60.0, 400.0)
+    }
+    let background: Background = match Prefs.integer(prefs, setting_key(.Background)) {
+        1 => .Frosted
+        2 => .Glass
+        _ => .Solid
+    }
+    let dark = match Prefs.integer(prefs, setting_key(.Theme)) {
+        1 => false
+        2 => true
+        _ => Prefs.contains(Prefs.appearance_name(Prefs.appearance(UI.shared(UI.application()))), text(c"Dark"))
+    }
+    let transformer = Prefs.transformer(Prefs.transformers(), text(c"NSKeyedUnarchiveFromData"))
+    let stored: Option<Ref> = match Prefs.data(prefs, setting_key(.HighlightColor)) {
+        .Some(data) => Prefs.transform(transformer, data)
+        .None => .None
+    }
+    Style {
+        preview: Size { width, height }
+        columns: std.num.clamp(Prefs.integer(prefs, setting_key(.MaxColumns)), 1, 8).to_u64()
+        background
+        opacity: std.num.clamp(Prefs.number(prefs, setting_key(.BackgroundOpacity)), 0.0, 1.0)
+        dark
+        spacing: std.num.clamp(Prefs.number(prefs, setting_key(.Spacing)), 4.0, 32.0)
+        radius: std.num.clamp(Prefs.number(prefs, setting_key(.CornerRadius)), 0.0, 40.0)
+        unselected: std.num.clamp(Prefs.number(prefs, setting_key(.UnselectedOpacity)), 0.1, 1.0)
+        highlight: stored ?? color(0.04, 0.49, 1.0)
+        border: Prefs.enabled(prefs, setting_key(.SelectionBorder))
+        name: Prefs.enabled(prefs, setting_key(.AppName))
+        title: Prefs.enabled(prefs, setting_key(.WindowTitle))
+        icon: std.num.clamp(Prefs.number(prefs, setting_key(.IconSize)), 16.0, 64.0)
+    }
+}

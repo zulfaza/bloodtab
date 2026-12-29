@@ -1,0 +1,465 @@
+namespace bloodtab
+
+priv extern service Form {
+    @objc_class("NSWindow")
+    fn window_class() -> Ref
+    @objc("setReleasedWhenClosed:")
+    fn release_on_close(window: Ref, release: bool)
+    @objc("setContentSize:")
+    fn resize(window: Ref, move size: Size)
+    @objc("center")
+    fn center(window: Ref)
+    @objc("makeKeyAndOrderFront:")
+    fn open(window: Ref, sender: Option<Ref>)
+    @objc_class("NSUserDefaultsController")
+    fn controller_class() -> Ref
+    @objc("sharedUserDefaultsController")
+    fn controller(cls: Ref) -> Ref
+    @objc("bind:toObject:withKeyPath:options:")
+    fn bind(view: Ref, property: Ref, target: Ref, path: Ref, options: Option<Ref>)
+    @objc("stringByAppendingString:")
+    fn append(value: Ref, suffix: Ref) -> Ref
+    @objc("setAccessibilityLabel:")
+    fn describe(view: Ref, label: Ref)
+    @objc_class("NSSlider")
+    fn slider_class() -> Ref
+    @objc("setMinValue:")
+    fn minimum(slider: Ref, value: f64)
+    @objc("setMaxValue:")
+    fn maximum(slider: Ref, value: f64)
+    @objc("setNumberOfTickMarks:")
+    fn ticks(slider: Ref, count: i64)
+    @objc("setAllowsTickMarkValuesOnly:")
+    fn snap(slider: Ref, enabled: bool)
+    @objc_class("NSButton")
+    fn button_class() -> Ref
+    @objc_class("NSSwitch")
+    fn switch_class() -> Ref
+    @objc_class("NSSegmentedControl")
+    fn segments_class() -> Ref
+    @objc("setSegmentCount:")
+    fn segment_count(control: Ref, count: i64)
+    @objc("setLabel:forSegment:")
+    fn segment(control: Ref, label: Ref, index: i64)
+    @objc_class("NSColorWell")
+    fn well_class() -> Ref
+    @objc_class("NSNumberFormatter")
+    fn formatter_class() -> Ref
+    @objc("setNumberStyle:")
+    fn number_style(formatter: Ref, style: u64)
+    @objc("setMaximumFractionDigits:")
+    fn fraction_digits(formatter: Ref, count: u64)
+    @objc("setFormatter:")
+    fn format(field: Ref, formatter: Ref)
+    @objc("setAlignment:")
+    fn align(field: Ref, alignment: i64)
+    @objc("labelColor")
+    fn primary(cls: Ref) -> Ref
+    @objc("secondaryLabelColor")
+    fn secondary(cls: Ref) -> Ref
+    @objc("setBezelStyle:")
+    fn bezel(button: Ref, style: u64)
+    @objc("setAction:")
+    fn action(button: Ref, action: Ref)
+    @objc_class("NSBox")
+    fn box_class() -> Ref
+    @objc("setBoxType:")
+    fn box_type(view: Ref, kind: u64)
+    @objc("setFillColor:")
+    fn fill(view: Ref, color: Ref)
+    @objc("quaternarySystemFillColor")
+    fn card_color(cls: Ref) -> Ref
+    @objc("setTitleVisibility:")
+    fn title_visibility(window: Ref, mode: i64)
+    @objc("setTitlebarAppearsTransparent:")
+    fn clear_titlebar(window: Ref, enabled: bool)
+    @objc_class("NSTabView")
+    fn tabs_class() -> Ref
+    @objc("setTabViewType:")
+    fn tabs_type(tabs: Ref, kind: u64)
+    @objc_class("NSTabViewItem")
+    fn tab_class() -> Ref
+    @objc("setView:")
+    fn tab_view(tab: Ref, view: Ref)
+    @objc("addTabViewItem:")
+    fn add_tab(tabs: Ref, tab: Ref)
+    @objc_class("NSArrayController")
+    fn list_class() -> Ref
+    @objc_class("NSMutableArray")
+    fn array_class() -> Ref
+    @objc("addObject:")
+    fn push(array: Ref, value: Ref)
+    @objc("setContent:")
+    fn fill_list(list: Ref, array: Ref)
+    @objc("setAvoidsEmptySelection:")
+    fn keep_selection(list: Ref, enabled: bool)
+    @objc("setSelectionIndex:")
+    fn select(list: Ref, index: u64) -> bool
+    @objc_class("NSTableView")
+    fn table_class() -> Ref
+    @objc("setStyle:")
+    fn table_style(table: Ref, style: i64)
+    @objc("setHeaderView:")
+    fn table_header(table: Ref, view: Option<Ref>)
+    @objc("setRowHeight:")
+    fn row_height(table: Ref, height: f64)
+    @objc("setIntercellSpacing:")
+    fn cell_spacing(table: Ref, move spacing: Size)
+    @objc("setFocusRingType:")
+    fn focus_ring(view: Ref, kind: u64)
+    @objc("setAllowsEmptySelection:")
+    fn allow_empty(table: Ref, enabled: bool)
+    @objc_class("NSTableColumn")
+    fn column_class() -> Ref
+    @objc("setWidth:")
+    fn column_width(column: Ref, width: f64)
+    @objc("setEditable:")
+    fn editable(column: Ref, enabled: bool)
+    @objc("setDataCell:")
+    fn cell(column: Ref, cell: Ref)
+    @objc_class("NSImageCell")
+    fn image_cell() -> Ref
+    @objc("addTableColumn:")
+    fn add_column(table: Ref, column: Ref)
+    @objc_class("NSScrollView")
+    fn scroll_class() -> Ref
+    @objc("setDrawsBackground:")
+    fn draws_background(view: Ref, enabled: bool)
+    @objc("setHasVerticalScroller:")
+    fn vertical_scroller(scroll: Ref, enabled: bool)
+    @objc("scrollPoint:")
+    fn scroll_to(view: Ref, move point: Point)
+    @objc("setDocumentView:")
+    fn document(scroll: Ref, view: Ref)
+    @objc("initWithSize:")
+    fn canvas(image: Ref, move size: Size) -> Ref
+    @objc("lockFocus")
+    fn begin_drawing(image: Ref)
+    @objc("unlockFocus")
+    fn end_drawing(image: Ref)
+    @objc("set")
+    fn use_color(color: Ref)
+    @objc_class("NSBezierPath")
+    fn path_class() -> Ref
+    @objc("bezierPathWithRoundedRect:xRadius:yRadius:")
+    fn rounded_path(cls: Ref, move rect: Rect, x: f64, y: f64) -> Ref
+    @objc("fill")
+    fn fill_path(path: Ref)
+    @objc("imageWithSystemSymbolName:accessibilityDescription:")
+    fn symbol(cls: Ref, name: Ref, description: Ref) -> Option<Ref>
+    @objc_class("NSImageSymbolConfiguration")
+    fn symbol_style() -> Ref
+    @objc("configurationWithHierarchicalColor:")
+    fn symbol_color(cls: Ref, color: Ref) -> Ref
+    @objc("imageWithSymbolConfiguration:")
+    fn styled(image: Ref, style: Ref) -> Ref
+    @objc("size")
+    fn image_size(image: Ref) -> Size
+    @objc("drawInRect:")
+    fn draw(image: Ref, move rect: Rect)
+    @objc("isActive")
+    fn is_active(app: Ref) -> bool
+    @objc("isKeyWindow")
+    fn is_key(window: Ref) -> bool
+}
+
+@derive(Copy)
+priv struct Sheet { root: Ref, y: f64, fresh: bool }
+
+@derive(Copy)
+priv struct Card { title: std.ffi.CStr, rows: u64 }
+
+@derive(Copy)
+priv struct Pane { name: std.ffi.CStr, symbol: std.ffi.CStr, tint: Ref }
+
+@derive(Copy)
+priv struct SettingsWindow { window: Ref, recorder: Ref, note: Ref }
+
+@derive(Copy)
+priv struct Slider { setting: Setting, label: std.ffi.CStr, min: f64, max: f64, percent: bool }
+
+@derive(Copy)
+priv struct Binding { property: std.ffi.CStr, setting: Setting, transformer: Option<Ref> }
+
+priv fn bind_setting(view: Ref, binding: Binding) needs { UI, Form, Prefs } {
+    let options: Option<Ref> = match binding.transformer {
+        .Some(name) => {
+            let values = UI.create(Prefs.dictionary())
+            Prefs.put(values, name, text(c"NSValueTransformerName"))
+            .Some(values)
+        }
+        .None => .None
+    }
+    let path = Form.append(text(c"values."), setting_key(binding.setting))
+    Form.bind(view, text(binding.property), Form.controller(Form.controller_class()), path, options)
+}
+
+priv fn new_sheet(height: f64) -> Sheet needs { UI } {
+    let root = UI.create(UI.view())
+    UI.position(root, Rect { x: 0.0, y: 0.0, width: 500.0, height })
+    Sheet { root, y: height, fresh: true }
+}
+
+priv fn card(mut sheet: Sheet, spec: Card) needs { UI, Form } {
+    sheet.y -= if sheet.fresh { 26.0 } else { 38.0 }
+    let heading = label(sheet.root, UI.bold(UI.font(), 13.0), Form.primary(UI.color()))
+    UI.text(heading, text(spec.title))
+    UI.position(heading, Rect { x: 28.0, y: sheet.y, width: 440.0, height: 18.0 })
+    sheet.y -= 8.0
+    let height = spec.rows.to_f64() * 38.0
+    let panel = UI.create(Form.box_class())
+    Form.box_type(panel, 4)
+    UI.border_width(panel, 0.0)
+    UI.radius(panel, 10.0)
+    Form.fill(panel, Form.card_color(UI.color()))
+    UI.position(panel, Rect { x: 20.0, y: sheet.y - height, width: 460.0, height })
+    UI.add(sheet.root, panel)
+    sheet.fresh = true
+}
+
+priv fn row(mut sheet: Sheet, title: std.ffi.CStr) needs { UI, Form } {
+    if !sheet.fresh {
+        let line = UI.create(Form.box_class())
+        Form.box_type(line, 2)
+        UI.position(line, Rect { x: 32.0, y: sheet.y - 0.5, width: 436.0, height: 1.0 })
+        UI.add(sheet.root, line)
+    }
+    sheet.fresh = false
+    sheet.y -= 38.0
+    let caption = label(sheet.root, UI.regular(UI.font(), 13.0), Form.primary(UI.color()))
+    UI.text(caption, text(title))
+    UI.position(caption, Rect { x: 32.0, y: sheet.y + 10.0, width: 180.0, height: 18.0 })
+}
+
+priv fn value_label(sheet: Sheet) -> Ref needs { UI, Form } {
+    let value = label(sheet.root, UI.regular(UI.font(), 13.0), Form.secondary(UI.color()))
+    Form.align(value, 2)
+    UI.position(value, Rect { x: 416.0, y: sheet.y + 10.0, width: 52.0, height: 18.0 })
+    value
+}
+
+priv fn slider(mut sheet: Sheet, spec: Slider) -> (Ref, Ref) needs { UI, Form, Prefs } {
+    row(mut sheet, spec.label)
+    let control = UI.create(Form.slider_class())
+    Form.minimum(control, spec.min)
+    Form.maximum(control, spec.max)
+    Form.describe(control, text(spec.label))
+    UI.position(control, Rect { x: 220.0, y: sheet.y + 7.0, width: 190.0, height: 24.0 })
+    UI.add(sheet.root, control)
+    bind_setting(control, Binding { property: c"value", setting: spec.setting, transformer: .None })
+    let value = value_label(sheet)
+    let formatter = UI.create(Form.formatter_class())
+    Form.number_style(formatter, if spec.percent { 3 } else { 1 })
+    Form.fraction_digits(formatter, 0)
+    Form.format(value, formatter)
+    bind_setting(value, Binding { property: c"value", setting: spec.setting, transformer: .None })
+    (control, value)
+}
+
+priv fn toggle(mut sheet: Sheet, setting: Setting, title: std.ffi.CStr) needs { UI, Form, Prefs } {
+    row(mut sheet, title)
+    let control = UI.create(Form.switch_class())
+    Form.describe(control, text(title))
+    UI.position(control, Rect { x: 414.0, y: sheet.y + 7.0, width: 54.0, height: 24.0 })
+    UI.add(sheet.root, control)
+    bind_setting(control, Binding { property: c"value", setting, transformer: .None })
+}
+
+priv fn segments(sheet: Sheet, setting: Setting, labels: Vec<std.ffi.CStr>) needs { UI, Form, Prefs } {
+    let control = UI.create(Form.segments_class())
+    Form.segment_count(control, labels.len().to_i64())
+    for i in 0..labels.len() { Form.segment(control, text(labels[i]), i.to_i64()) }
+    UI.position(control, Rect { x: 228.0, y: sheet.y + 6.0, width: 240.0, height: 26.0 })
+    UI.add(sheet.root, control)
+    bind_setting(control, Binding { property: c"selectedIndex", setting, transformer: .None })
+}
+
+priv fn layout_cards(mut sheet: Sheet) needs { UI, Form, Prefs } {
+    card(mut sheet, Card { title: c"Preview size", rows: 3 })
+    let _ = slider(mut sheet, Slider { setting: .PreviewWidth, label: c"Width", min: 100.0, max: 600.0, percent: false })
+    let (height, value) = slider(mut sheet, Slider { setting: .PreviewHeight, label: c"Height", min: 60.0, max: 400.0, percent: false })
+    let negate: Option<Ref> = .Some(text(c"NSNegateBoolean"))
+    bind_setting(height, Binding { property: c"enabled", setting: .LockAspectRatio, transformer: negate })
+    bind_setting(value, Binding { property: c"hidden", setting: .LockAspectRatio, transformer: .None })
+    let automatic = value_label(sheet)
+    UI.text(automatic, text(c"Auto"))
+    bind_setting(automatic, Binding { property: c"hidden", setting: .LockAspectRatio, transformer: negate })
+    toggle(mut sheet, .LockAspectRatio, c"Lock aspect ratio (16:10)")
+    card(mut sheet, Card { title: c"Grid", rows: 2 })
+    let (columns, _) = slider(mut sheet, Slider { setting: .MaxColumns, label: c"Maximum columns", min: 1.0, max: 8.0, percent: false })
+    Form.ticks(columns, 8)
+    Form.snap(columns, true)
+    let _ = slider(mut sheet, Slider { setting: .Spacing, label: c"Spacing", min: 4.0, max: 32.0, percent: false })
+}
+
+priv fn label_card(mut sheet: Sheet) needs { UI, Form, Prefs } {
+    card(mut sheet, Card { title: c"Tile labels", rows: 3 })
+    toggle(mut sheet, .AppName, c"Show app name")
+    toggle(mut sheet, .WindowTitle, c"Show window title")
+    let _ = slider(mut sheet, Slider { setting: .IconSize, label: c"Icon size", min: 16.0, max: 64.0, percent: false })
+}
+
+priv fn appearance_pane() -> Ref needs { UI, Form, Prefs } {
+    let sheet = new_sheet(854.0)
+    card(mut sheet, Card { title: c"Background", rows: 3 })
+    row(mut sheet, c"Style")
+    let styles: Vec<std.ffi.CStr> = [c"Solid", c"Frosted"]
+    if UI.find_class(text(c"NSGlassEffectView")) is .Some(_) { styles.push(c"Liquid Glass") }
+    segments(sheet, .Background, styles)
+    let _ = slider(mut sheet, Slider { setting: .BackgroundOpacity, label: c"Opacity", min: 0.0, max: 1.0, percent: true })
+    row(mut sheet, c"Theme")
+    segments(sheet, .Theme, [c"System", c"Light", c"Dark"])
+    layout_cards(mut sheet)
+    card(mut sheet, Card { title: c"Tiles", rows: 2 })
+    let _ = slider(mut sheet, Slider { setting: .CornerRadius, label: c"Corner radius", min: 0.0, max: 40.0, percent: false })
+    let _ = slider(mut sheet, Slider { setting: .UnselectedOpacity, label: c"Unselected opacity", min: 0.1, max: 1.0, percent: true })
+    card(mut sheet, Card { title: c"Selection", rows: 2 })
+    row(mut sheet, c"Highlight color")
+    let well = UI.create(Form.well_class())
+    Form.describe(well, text(c"Highlight color"))
+    UI.position(well, Rect { x: 420.0, y: sheet.y + 6.0, width: 48.0, height: 26.0 })
+    UI.add(sheet.root, well)
+    bind_setting(well, Binding { property: c"value", setting: .HighlightColor, transformer: .Some(text(c"NSKeyedUnarchiveFromData")) })
+    toggle(mut sheet, .SelectionBorder, c"Show border")
+    label_card(mut sheet)
+    let scroll = UI.create(Form.scroll_class())
+    Form.draws_background(scroll, false)
+    Form.vertical_scroller(scroll, true)
+    UI.position(scroll, Rect { x: 0.0, y: 0.0, width: 500.0, height: 420.0 })
+    Form.document(scroll, sheet.root)
+    Form.scroll_to(sheet.root, Point { x: 0.0, y: 854.0 })
+    scroll
+}
+
+priv fn shortcut_pane(app: Ref) -> (Ref, Ref, Ref) needs { UI, Form, Prefs, Menu } {
+    let sheet = new_sheet(420.0)
+    card(mut sheet, Card { title: c"Window switcher", rows: 1 })
+    row(mut sheet, c"Switch windows")
+    let recorder = UI.create(Form.button_class())
+    Form.bezel(recorder, 1)
+    Form.describe(recorder, text(c"Switch windows shortcut"))
+    Menu.target(recorder, input_action(app, 1))
+    Form.action(recorder, Menu.selector(c"invoke"))
+    UI.position(recorder, Rect { x: 324.0, y: sheet.y + 4.0, width: 144.0, height: 30.0 })
+    UI.add(sheet.root, recorder)
+    let note = label(sheet.root, UI.regular(UI.font(), 11.0), Form.secondary(UI.color()))
+    UI.position(note, Rect { x: 28.0, y: sheet.y - 24.0, width: 444.0, height: 16.0 })
+    (sheet.root, recorder, note)
+}
+
+priv fn pane_icon(pane: Pane) -> Ref needs { UI, Form, Capture, Menu } {
+    let icon = Form.canvas(Capture.alloc(Capture.image_class()), Size { width: 20.0, height: 20.0 })
+    let white = color(1.0, 1.0, 1.0)
+    Form.begin_drawing(icon)
+    Form.use_color(pane.tint)
+    Form.fill_path(Form.rounded_path(Form.path_class(), Rect { x: 0.0, y: 0.0, width: 20.0, height: 20.0 }, 5.0, 5.0))
+    if Form.symbol(Capture.image_class(), text(pane.symbol), text(pane.name)) is .Some(plain) {
+        let symbol = Form.styled(plain, Form.symbol_color(Form.symbol_style(), white))
+        let size = Form.image_size(symbol)
+        let longest = if size.width > size.height { size.width } else { size.height }
+        let width = size.width * 13.0 / longest
+        let height = size.height * 13.0 / longest
+        Form.draw(symbol, Rect { x: (20.0 - width) / 2.0, y: (20.0 - height) / 2.0, width, height })
+    }
+    Form.end_drawing(icon)
+    icon
+}
+
+priv fn pane_list(panes: Vec<Pane>) -> Ref needs { UI, Form, Prefs, Capture, Menu } {
+    let list = UI.create(Form.list_class())
+    Form.keep_selection(list, true)
+    let entries = UI.create(Form.array_class())
+    for pane in panes {
+        let entry = UI.create(Prefs.dictionary())
+        Prefs.put(entry, text(pane.name), text(c"name"))
+        Prefs.put(entry, pane_icon(pane), text(c"icon"))
+        Form.push(entries, entry)
+    }
+    Form.fill_list(list, entries)
+    let _ = Form.select(list, 0)
+    list
+}
+
+priv fn sidebar(list: Ref) -> Ref needs { UI, Form } {
+    let table = UI.create(Form.table_class())
+    Form.table_style(table, 3)
+    Form.table_header(table, .None)
+    Form.row_height(table, 20.0)
+    Form.cell_spacing(table, Size { width: 8.0, height: 12.0 })
+    Form.allow_empty(table, false)
+    Form.focus_ring(table, 1)
+    UI.background(table, UI.clear(UI.color()))
+    Form.describe(table, text(c"Settings sections"))
+    Form.bind(table, text(c"content"), list, text(c"arrangedObjects"), .None)
+    let icons = UI.create(Form.column_class())
+    Form.cell(icons, UI.create(Form.image_cell()))
+    Form.column_width(icons, 22.0)
+    Form.add_column(table, icons)
+    Form.bind(icons, text(c"value"), list, text(c"arrangedObjects.icon"), .None)
+    let names = UI.create(Form.column_class())
+    Form.editable(names, false)
+    Form.column_width(names, 120.0)
+    Form.add_column(table, names)
+    Form.bind(names, text(c"value"), list, text(c"arrangedObjects.name"), .None)
+    Form.bind(table, text(c"selectionIndexes"), list, text(c"selectionIndexes"), .None)
+    let scroll = UI.create(Form.scroll_class())
+    Form.draws_background(scroll, false)
+    Form.document(scroll, table)
+    scroll
+}
+
+priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Menu, Capture } {
+    let window = UI.create(Form.window_class())
+    UI.style(window, 32771)
+    Form.release_on_close(window, false)
+    Menu.title(window, text(c"BloodTab Settings"))
+    Form.title_visibility(window, 1)
+    Form.clear_titlebar(window, true)
+    Form.resize(window, Size { width: 700.0, height: 480.0 })
+    let root = UI.content(window)
+    let list = pane_list([
+        Pane { name: c"Shortcuts", symbol: c"keyboard.fill", tint: color(0.56, 0.56, 0.58) }
+        Pane { name: c"Appearance", symbol: c"circle.lefthalf.filled", tint: color(0.08, 0.08, 0.09) }
+    ])
+    let backdrop = UI.create(UI.blur())
+    UI.material(backdrop, 7)
+    UI.position(backdrop, Rect { x: 0.0, y: 0.0, width: 200.0, height: 480.0 })
+    UI.add(root, backdrop)
+    let menu = sidebar(list)
+    UI.position(menu, Rect { x: 0.0, y: 0.0, width: 200.0, height: 432.0 })
+    UI.add(backdrop, menu)
+    let divider = UI.create(Form.box_class())
+    Form.box_type(divider, 2)
+    UI.position(divider, Rect { x: 199.5, y: 0.0, width: 1.0, height: 480.0 })
+    UI.add(root, divider)
+    let title = label(root, UI.bold(UI.font(), 15.0), Form.primary(UI.color()))
+    UI.position(title, Rect { x: 220.0, y: 442.0, width: 440.0, height: 20.0 })
+    Form.bind(title, text(c"value"), list, text(c"selection.name"), .None)
+    let tabs = UI.create(Form.tabs_class())
+    Form.tabs_type(tabs, 6)
+    UI.position(tabs, Rect { x: 200.0, y: 0.0, width: 500.0, height: 420.0 })
+    UI.add(root, tabs)
+    let (shortcuts, recorder, note) = shortcut_pane(app)
+    let views = [shortcuts, appearance_pane()]
+    for view in views {
+        let tab = UI.create(Form.tab_class())
+        Form.tab_view(tab, view)
+        Form.add_tab(tabs, tab)
+    }
+    Form.bind(tabs, text(c"selectedIndex"), list, text(c"selectionIndex"), .None)
+    Form.center(window)
+    let settings = SettingsWindow { window, recorder, note }
+    show_shortcut(settings)
+    settings
+}
+
+priv fn show_shortcut(settings: SettingsWindow) needs { UI, Prefs, Menu } {
+    Menu.title(settings.recorder, load_shortcut().label)
+    UI.text(settings.note, text(c"Hold the shortcut to show the grid. Add ⇧ to go back."))
+}
+
+priv fn open_settings(window: Ref) needs { UI, Form, Menu } {
+    Menu.activate(UI.shared(UI.application()), true)
+    Form.open(window, .None)
+    UI.show(window)
+}

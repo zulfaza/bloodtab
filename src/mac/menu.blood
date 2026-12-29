@@ -46,8 +46,10 @@ priv extern service Menu {
     fn argument(call: Ref, mut value: u64, index: i64)
     @objc("retainArguments")
     fn retain_arguments(call: Ref)
-    @objc("invoke")
-    fn invoke(call: Ref)
+    @objc_class("NSEvent")
+    fn event_class() -> Ref
+    @objc("otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:")
+    fn event(cls: Ref, kind: u64, move at: Point, flags: u64, time: f64, window: i64, context: Option<Ref>, subtype: i16, first: i64, second: i64) -> Ref
     @objc_class("NSAlert")
     fn alert_class() -> Ref
     @objc("setMessageText:")
@@ -68,19 +70,23 @@ priv extern service Menu {
     fn append(menu: Ref, item: Ref)
 }
 
-priv fn settings_action(link: Ref) -> Ref needs { Menu, UI } {
-    let workspace = Menu.workspace(Menu.workspace_class())
-    let open = Menu.selector(c"openURL:")
-    let call = Menu.invocation(Menu.invocation_class(), Menu.signature(workspace, open))
-    Menu.target(call, workspace)
-    Menu.set_selector(call, open)
-    let url = Menu.url(Menu.url_class(), link).raw
-    Menu.argument(call, mut url, 2)
+@repr(C) @derive(Copy)
+priv struct Point { x: f64, y: f64 }
+
+priv fn input_action(app: Ref, code: i64) -> Ref needs { Menu } {
+    let event = Menu.event(Menu.event_class(), 15, Point { x: 0.0, y: 0.0 }, 0, 0.0, 0, .None, 0, code, 0).raw
+    let post = Menu.selector(c"postEvent:atStart:")
+    let call = Menu.invocation(Menu.invocation_class(), Menu.signature(app, post))
+    Menu.target(call, app)
+    Menu.set_selector(call, post)
+    Menu.argument(call, mut event, 2)
+    let at_start: u64 = 0
+    Menu.argument(call, mut at_start, 3)
     Menu.retain_arguments(call)
     call
 }
 
-priv fn status_menu(app: Ref, settings: Ref) -> Ref needs { Menu, UI } {
+priv fn status_menu(app: Ref) -> Ref needs { Menu, UI } {
     let item = Menu.item(Menu.bar(Menu.bar_class()), -1.0)
     let button = Menu.button(item)
     match Menu.image(Menu.image_class(), text(c"MenuBarIconTemplate")) {
@@ -90,10 +96,9 @@ priv fn status_menu(app: Ref, settings: Ref) -> Ref needs { Menu, UI } {
     Menu.tooltip(button, text(c"BloodTab"))
     let menu = UI.create(Menu.menu_class())
     let status = Menu.add(menu, text(c"BloodTab — Permission required"), .None, text(c""))
-    let grant = Menu.add(menu, text(c"Open Permission Settings…"), .Some(Menu.selector(c"invoke")), text(c""))
-    Menu.target(grant, settings)
-    let previews = Menu.add(menu, text(c"Window Preview Permissions…"), .Some(Menu.selector(c"invoke")), text(c""))
-    Menu.target(previews, settings_action(text(c"x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_ScreenCapture")))
+    Menu.append(menu, Menu.separator(Menu.item_class()))
+    let settings = Menu.add(menu, text(c"Settings…"), .Some(Menu.selector(c"invoke")), text(c","))
+    Menu.target(settings, input_action(app, 0))
     Menu.append(menu, Menu.separator(Menu.item_class()))
     let quit = Menu.add(menu, text(c"Quit BloodTab"), .Some(Menu.selector(c"terminate:")), text(c"q"))
     Menu.target(quit, app)
@@ -101,19 +106,16 @@ priv fn status_menu(app: Ref, settings: Ref) -> Ref needs { Menu, UI } {
     status
 }
 
-priv fn wait_for_access(app: Ref, settings: Ref) -> bool needs { Menu, Mac, Keys, UI } {
-    if Mac.trusted() { return true }
+priv fn request_access(app: Ref) needs { Menu, Mac, UI } {
+    if Mac.trusted() { return }
     let alert = UI.create(Menu.alert_class())
     Menu.message(alert, text(c"Allow BloodTab to switch windows"))
     Menu.detail(alert, text(c"BloodTab needs permission to bring the selected window to the front. In System Settings, turn on BloodTab. If it is missing, click + and select BloodTab in Applications."))
     let _ = Menu.choice(alert, text(c"Open Settings"))
     let _ = Menu.choice(alert, text(c"Not Now"))
     Menu.activate(app, true)
-    if Menu.show(alert) == 1000 { Menu.invoke(settings) }
-    while !Mac.trusted() {
-        let pool = UI.pool()
-        defer UI.drain(pool)
-        if receive(1.0) is .Failed { return false }
+    if Menu.show(alert) == 1000 {
+        let pane = text(c"x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility")
+        let _ = Mac.open(Menu.workspace(Menu.workspace_class()), Menu.url(Menu.url_class(), pane))
     }
-    true
 }
