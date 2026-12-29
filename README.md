@@ -24,7 +24,7 @@ Default shortcuts are below. You can change them in Settings.
 | Keys | Action |
 | --- | --- |
 | Tap Command-Tab | Switch to the previous window. |
-| Hold Command, press Tab | Show the grid after 40 ms. Press or hold Tab to move forward. |
+| Hold Command, press Tab | Show the grid after 200 ms. Press or hold Tab to move forward. |
 | Shift-Command-Tab | Select the previous item. |
 | Command-\` | Switch windows of the active app (needs two or more windows). Hold Command to show the grid. Add Shift to go back. |
 | Arrow keys (hold Command) | Move left, right, up, or down in the grid. |
