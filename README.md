@@ -120,7 +120,7 @@ python3 -m http.server --directory public
 
 The `Website` workflow checks each pull request that changes `web`. A push of such a change to `main` publishes the site to `bloodtab.makarima.dev` with the [Cloudflare CLI](https://developers.cloudflare.com/cf/). The workflow needs the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 
-To deploy by hand, run `cf deploy public` in `web`.
+The token of the workflow can change only the `bloodtab` Worker, not the domain. If you change `domains` in `web/cloudflare.config.ts`, run `cf deploy public` in `web` by hand.
 
 ## Release
 
