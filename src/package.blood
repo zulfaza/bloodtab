@@ -81,6 +81,7 @@ Package {
             "SCScreenshotManager"
             "SCShareableContent"
             "SCStreamConfiguration"
+            "SMAppService"
             "URLWithString:"
             "UnregisterEventHotKey"
             "_AXUIElementGetWindow"
@@ -149,6 +150,7 @@ Package {
             "length"
             "localizedName"
             "lockFocus"
+            "mainAppService"
             "mainScreen"
             "makeKeyAndOrderFront:"
             "methodSignatureForSelector:"
@@ -164,12 +166,14 @@ Package {
             "objc_autoreleasePoolPop"
             "objc_autoreleasePoolPush"
             "objectForKey:"
+            "openSystemSettingsLoginItems"
             "openURL:"
             "orderFrontRegardless"
             "orderOut:"
             "otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:"
             "processIdentifier"
             "quaternarySystemFillColor"
+            "registerAndReturnError:"
             "registerDefaults:"
             "release"
             "removeAllObjects"
@@ -265,6 +269,8 @@ Package {
             "sharedWorkspace"
             "size"
             "standardUserDefaults"
+            "state"
+            "status"
             "statusItemWithLength:"
             "stringByAppendingString:"
             "stringForKey:"
@@ -277,6 +283,7 @@ Package {
             "transformedValue:"
             "type"
             "unlockFocus"
+            "unregisterAndReturnError:"
             "uppercaseString"
             "usleep"
             "valueTransformerForName:"
@@ -284,6 +291,6 @@ Package {
             "windowID"
             "windows"
         ]
-        macos: Link { frameworks: ["AppKit", "QuartzCore", "ScreenCaptureKit", "ApplicationServices", "Carbon"] }
+        macos: Link { frameworks: ["AppKit", "QuartzCore", "ScreenCaptureKit", "ApplicationServices", "Carbon", "ServiceManagement"] }
     }
 }

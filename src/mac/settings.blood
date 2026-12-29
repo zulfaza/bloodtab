@@ -173,7 +173,14 @@ priv struct Card { title: std.ffi.CStr, rows: u64 }
 priv struct Pane { name: std.ffi.CStr, symbol: std.ffi.CStr, tint: Ref }
 
 @derive(Copy)
-priv struct SettingsWindow { window: Ref, recorder: Ref, back_recorder: Ref, note: Ref }
+priv struct SettingsWindow {
+    window: Ref
+    login: Ref
+    login_note: Ref
+    recorder: Ref
+    back_recorder: Ref
+    note: Ref
+}
 
 @derive(Copy)
 priv struct RecorderRow { title: std.ffi.CStr, description: std.ffi.CStr, code: i64 }
@@ -259,12 +266,17 @@ priv fn slider(mut sheet: Sheet, spec: Slider) -> (Ref, Ref) needs { UI, Form, P
     (control, value)
 }
 
-priv fn toggle(mut sheet: Sheet, setting: Setting, title: std.ffi.CStr) needs { UI, Form, Prefs } {
+priv fn switch_row(mut sheet: Sheet, title: std.ffi.CStr) -> Ref needs { UI, Form } {
     row(mut sheet, title)
     let control = UI.create(Form.switch_class())
     Form.describe(control, text(title))
     UI.position(control, Rect { x: 414.0, y: sheet.y + 7.0, width: 54.0, height: 24.0 })
     UI.add(sheet.root, control)
+    control
+}
+
+priv fn toggle(mut sheet: Sheet, setting: Setting, title: std.ffi.CStr) needs { UI, Form, Prefs } {
+    let control = switch_row(mut sheet, title)
     bind_setting(control, Binding { property: c"value", setting, transformer: .None })
 }
 
@@ -352,13 +364,31 @@ priv fn recorder_row(mut sheet: Sheet, app: Ref, spec: RecorderRow) -> Ref needs
     recorder
 }
 
+priv fn pane_note(sheet: Sheet) -> Ref needs { UI, Form } {
+    let note = label(sheet.root, UI.regular(UI.font(), 11.0), Form.secondary(UI.color()))
+    UI.position(note, Rect { x: 28.0, y: sheet.y - 24.0, width: 444.0, height: 16.0 })
+    note
+}
+
+priv fn general_pane(app: Ref) -> (Ref, Ref, Ref) needs { UI, Form, Menu } {
+    let sheet = new_sheet(420.0)
+    card(mut sheet, Card { title: c"Application", rows: 2 })
+    let login = switch_row(mut sheet, c"Launch at login")
+    Menu.target(login, input_action(app, 5))
+    Form.action(login, Menu.selector(c"invoke"))
+    row(mut sheet, c"Close BloodTab")
+    let quit = action_button(sheet, app, sheet.y + 4.0)
+    Form.action(quit, Menu.selector(c"terminate:"))
+    Menu.title(quit, text(c"Quit"))
+    (sheet.root, login, pane_note(sheet))
+}
+
 priv fn shortcut_pane(app: Ref) -> (Ref, Ref, Ref, Ref) needs { UI, Form, Menu } {
     let sheet = new_sheet(420.0)
     card(mut sheet, Card { title: c"Window switcher", rows: 2 })
     let recorder = recorder_row(mut sheet, app, RecorderRow { title: c"Switch windows", description: c"Switch windows shortcut", code: 1 })
     let back_recorder = recorder_row(mut sheet, app, RecorderRow { title: c"Go back", description: c"Go back shortcut", code: 2 })
-    let note = label(sheet.root, UI.regular(UI.font(), 11.0), Form.secondary(UI.color()))
-    UI.position(note, Rect { x: 28.0, y: sheet.y - 24.0, width: 444.0, height: 16.0 })
+    let note = pane_note(sheet)
     Menu.title(action_button(sheet, input_action(app, 3), sheet.y - 66.0), text(c"Reset to Defaults"))
     (sheet.root, recorder, back_recorder, note)
 }
@@ -434,6 +464,7 @@ priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Menu,
     Form.resize(window, Size { width: 700.0, height: 480.0 })
     let root = UI.content(window)
     let list = pane_list([
+        Pane { name: c"General", symbol: c"gearshape.fill", tint: color(0.56, 0.56, 0.58) }
         Pane { name: c"Shortcuts", symbol: c"keyboard.fill", tint: color(0.56, 0.56, 0.58) }
         Pane { name: c"Appearance", symbol: c"circle.lefthalf.filled", tint: color(0.08, 0.08, 0.09) }
     ])
@@ -455,8 +486,9 @@ priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Menu,
     Form.tabs_type(tabs, 6)
     UI.position(tabs, Rect { x: 200.0, y: 0.0, width: 500.0, height: 420.0 })
     UI.add(root, tabs)
+    let (general, login, login_note) = general_pane(app)
     let (shortcuts, recorder, back_recorder, note) = shortcut_pane(app)
-    let views = [shortcuts, appearance_pane(app)]
+    let views = [general, shortcuts, appearance_pane(app)]
     for view in views {
         let tab = UI.create(Form.tab_class())
         Form.tab_view(tab, view)
@@ -464,7 +496,7 @@ priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Menu,
     }
     Form.bind(tabs, text(c"selectedIndex"), list, text(c"selectionIndex"), .None)
     Form.center(window)
-    let settings = SettingsWindow { window, recorder, back_recorder, note }
+    let settings = SettingsWindow { window, login, login_note, recorder, back_recorder, note }
     show_shortcuts(settings)
     settings
 }

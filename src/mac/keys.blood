@@ -33,7 +33,7 @@ priv extern service Keys {
 priv enum Recorder { Switch, Back }
 
 @derive(Copy)
-priv enum Input { Forward, Backward, Cancel, Settings, Record(Recorder), ResetShortcuts, ResetStyle, Other }
+priv enum Input { Forward, Backward, Cancel, Settings, Record(Recorder), ResetShortcuts, ResetStyle, ChangeLogin, Other }
 
 priv fn bind_key(code: u32, flags: u32, id: u32) -> Option<Ref> needs { Keys } {
     let handle: u64 = 0
@@ -65,6 +65,7 @@ priv fn receive(wait: Wait) -> Input needs { Keys, UI } {
             2 => .Record(.Back)
             3 => .ResetShortcuts
             4 => .ResetStyle
+            5 => .ChangeLogin
             _ => .Settings
         }
     }
@@ -119,7 +120,7 @@ priv fn choose(panel: Panel, list: Vec<Choice>, start: Start) -> Option<u64> nee
                 .Cancel => return .None
                 .Forward => selected = (selected + 1) % list.len()
                 .Backward => selected = (selected + list.len() - 1) % list.len()
-                .Settings | .Record(_) | .ResetShortcuts | .ResetStyle | .Other => continue
+                .Settings | .Record(_) | .ResetShortcuts | .ResetStyle | .ChangeLogin | .Other => continue
             }
             if selected < page.first || selected >= page.first + page_size(panel.style) { break }
             highlight(panel, selected)
@@ -141,7 +142,7 @@ priv fn cycle(mut panel: Panel, initial: Input) needs { Menu, Mac, UI, Prefs, Ac
             .Cancel => return
             .Forward => selected = (selected + 1) % list.len()
             .Backward => selected = (selected + list.len() - 1) % list.len()
-            .Settings | .Record(_) | .ResetShortcuts | .ResetStyle | .Other => continue
+            .Settings | .Record(_) | .ResetShortcuts | .ResetStyle | .ChangeLogin | .Other => continue
         }
     }
     if is_held(held) {
@@ -169,7 +170,7 @@ priv fn start_shortcuts(status: Ref) -> Shortcuts needs { Menu, Mac, UI, Prefs, 
     shortcuts
 }
 
-priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Access, Keys, Typing, Capture, objc.BlockSys, std.sys.Stdio } {
+priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Login, Access, Keys, Typing, Capture, objc.BlockSys, std.sys.Stdio } {
     let app = UI.shared(UI.application())
     let _ = UI.policy(app, 1)
     UI.launch(app)
@@ -186,7 +187,10 @@ priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Access, Keys, Typing, Ca
         let input = receive(if shortcuts is .Pending { .Seconds(1.0) } else { .Forever })
         match input {
             .Forward | .Backward => cycle(mut panel, input)
-            .Settings => open_settings(settings.window)
+            .Settings => {
+                show_login(settings)
+                open_settings(settings.window)
+            }
             .Record(recorder) => {
                 unbind_shortcut(shortcuts)
                 shortcuts = .Pending
@@ -203,6 +207,7 @@ priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Access, Keys, Typing, Ca
                 show_shortcuts(settings)
             }
             .ResetStyle => reset_style()
+            .ChangeLogin => change_login(settings)
             .Cancel | .Other => continue
         }
     }

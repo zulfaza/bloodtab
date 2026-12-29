@@ -1,0 +1,56 @@
+namespace bloodtab
+
+priv extern service Login {
+    @objc_class("SMAppService")
+    fn class() -> Ref
+    @objc("mainAppService")
+    fn main_app(cls: Ref) -> Ref
+    @objc("status")
+    fn status(item: Ref) -> i64
+    @objc("registerAndReturnError:")
+    fn register(item: Ref, error: Option<Ref>) -> bool
+    @objc("unregisterAndReturnError:")
+    fn unregister(item: Ref, error: Option<Ref>) -> bool
+    @objc("openSystemSettingsLoginItems")
+    fn open_system_settings(cls: Ref)
+    @objc("state")
+    fn state(control: Ref) -> i64
+    @objc("setState:")
+    fn set_state(control: Ref, state: i64)
+}
+
+@derive(Copy)
+priv enum LoginItem { Off, On, NeedsApproval }
+
+priv fn login_item() -> LoginItem needs { Login } {
+    match Login.status(Login.main_app(Login.class())) {
+        1 => .On
+        2 => .NeedsApproval
+        _ => .Off
+    }
+}
+
+priv fn show_login(settings: SettingsWindow) needs { UI, Login } {
+    let item = login_item()
+    Login.set_state(settings.login, if item is .Off { 0 } else { 1 })
+    UI.text(settings.login_note, text(if item is .NeedsApproval {
+        c"Allow BloodTab in System Settings → General → Login Items & Extensions."
+    } else {
+        c""
+    }))
+}
+
+priv fn change_login(settings: SettingsWindow) needs { UI, Login } {
+    let item = Login.main_app(Login.class())
+    let changed = if Login.state(settings.login) == 1 {
+        Login.register(item, .None)
+    } else {
+        Login.unregister(item, .None)
+    }
+    show_login(settings)
+    if login_item() is .NeedsApproval {
+        Login.open_system_settings(Login.class())
+    } else if !changed {
+        UI.text(settings.login_note, text(c"macOS did not accept the change."))
+    }
+}

@@ -8,7 +8,7 @@ Open **BloodTab** from Applications or Spotlight. If BloodTab asks for permissio
 
 If you select **Not Now**, quit and reopen BloodTab to see the prompt again.
 
-Click the drops icon in the menu bar to check the status, open **Settings…** or select **Quit BloodTab**. To start BloodTab at login, add it in System Settings → General → Login Items & Extensions.
+Click the drops icon in the menu bar to check the status, open **Settings…** or select **Quit BloodTab**. To start BloodTab at login, select **Settings… → General → Launch at login**.
 
 The table shows the default shortcut. You can change it in Settings.
 
@@ -28,6 +28,7 @@ Click the drops icon → **Settings…** to change the shortcut and the grid. Bl
 
 | Section | Controls |
 | --- | --- |
+| General | Launch at login, quit |
 | Shortcuts | Shortcut that switches windows, key that goes back |
 | Appearance | Background, theme, preview size, grid, tiles, selection, tile labels |
 
@@ -35,7 +36,7 @@ To change the shortcut, click it and press the new keys. Use Command, Option or 
 
 To change the key that goes back, click **Go back** and press a key, with or without Shift. BloodTab uses it together with the modifier keys of the main shortcut. The default is Shift with the main shortcut. To restore it, press Shift and the main key.
 
-Each section has a **Reset to Defaults** button. It resets only the settings in that section.
+Shortcuts and Appearance have a **Reset to Defaults** button. It resets only that section.
 
 BloodTab makes the tiles smaller if they do not fit on the screen.
 
