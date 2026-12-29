@@ -447,3 +447,19 @@ const applyLook = () => {
 form.addEventListener("input", applyLook);
 form.addEventListener("submit", (event) => event.preventDefault());
 applyLook();
+
+const race = find(".lead .bars");
+const runRace = () => {
+  race.classList.remove("race");
+  race.getBoundingClientRect();
+  race.classList.add("race");
+};
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  find("#replay").hidden = false;
+  find("#replay").addEventListener("click", runRace);
+  new IntersectionObserver((entries, observer) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return;
+    observer.disconnect();
+    runRace();
+  }, { threshold: 1 }).observe(race);
+}
