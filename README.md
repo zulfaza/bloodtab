@@ -143,15 +143,27 @@ Run `/Applications/BloodTab.app/Contents/MacOS/BloodTab --check` to measure the 
 
 Run `/Applications/BloodTab.app/Contents/MacOS/BloodTab --next` to switch once. It measures the time from the focus request until macOS lists the selected window first. It stops the check after 500 ms. This measurement excludes keyboard input and display refresh.
 
-### Compare BloodTab with DockDoor
+### Compare BloodTab with AltTab and DockDoor
 
-Start both apps from Applications. Set BloodTab to Option-Tab and DockDoor to Command-Tab. Close other copies. Give the terminal Accessibility access.
+Start the three apps from Applications. Set BloodTab to Option-Tab, DockDoor to Command-Tab and AltTab to Control-Tab. Close other copies. Give the terminal Accessibility access.
 
-Run `swift scripts/benchmark.swift`. Do not use the keyboard or mouse for about 30 seconds. The script sends both shortcuts and uses Escape to cancel each selection. A different shortcut or an interruption can change the active window.
+Run `swift scripts/benchmark.swift`. Do not use the keyboard or mouse for about 45 seconds. The script sends the three shortcuts and uses Escape to cancel each selection. A different shortcut or an interruption can change the active window.
 
 The script measures allocated app size in KiB and idle CPU use over five seconds. It measures the physical memory footprint and CPU time of each main process. It excludes helpers and WindowServer.
 
 After a warm-up, the script runs ten trials per app. Each trial holds the switcher shortcut for 700 ms and allows 400 ms for cancellation and recovery. CPU time covers the full trial. The script checks window bounds at intervals of at least 4 ms. The first result is the time from Tab to a new window in the macOS window list. The last change is a change in window bounds. Neither value measures when the previews finish drawing. Repeat the run if the script reports a miss.
+
+These results are from one Mac: Apple M4, macOS 27.3.1, 29 December 2026. Each time and each CPU value is the middle of two medians, from two runs in opposite app order.
+
+| | BloodTab 0.2.0 | AltTab 11.12.0 | DockDoor 1.42.8b2 |
+| --- | --- | --- | --- |
+| App size | 0.8 MiB | 12 MiB | 40 MiB |
+| Peak memory | 46 MiB | 72 MiB | 75 MiB |
+| Idle CPU | 0.0% | 0.1% | 0.4% |
+| Time to open | 90 ms | 126 ms | 190 ms |
+| CPU time for each use | 69 ms | 32 ms | 103 ms |
+
+AltTab waits 100 ms by default before it opens. With this delay set to 0, AltTab opened in 25 ms.
 
 ## Inspiration
 
