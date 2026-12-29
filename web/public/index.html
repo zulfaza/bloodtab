@@ -16,10 +16,10 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Hold option, tap tab, let go. The BloodTab grid shows eight windows.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#ff8891">
+<meta name="theme-color" content="#0a0a0a">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preload" href="/fonts/rounded-900.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/plex-mono-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <script src="/demo.js" defer></script>
 <script type="application/ld+json">
@@ -39,34 +39,24 @@
 </script>
 </head>
 <body>
-<a class="skip" href="#install">Skip to install</a>
-
-<header class="top">
-  <a class="brand" href="/"><img src="/icon.svg" alt="" width="44" height="44">BloodTab</a>
-  <nav aria-label="Main">
-    <a href="#install">Install</a>
-    <a href="https://github.com/zulfaza/bloodtab">GitHub</a>
-  </nav>
-</header>
-
+<a class="skip" href="#install">skip to install</a>
 <main>
-  <section class="hero" id="demo">
-    <h1>
-      <span>Hold <button class="cap wide" id="key-option" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h5.5l7 14H21M14 5h7"/></svg><b>option</b></button>,</span>
-      <span>tap <button class="cap" id="key-tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h15M12 6l6 6-6 6M21 5v14"/></svg><b>tab</b></button>,</span>
-      <span>let go.</span>
-    </h1>
-    <div class="intro">
-      <p>BloodTab is a window switcher for macOS. It shows a preview of every window on the current desktop and brings the one you pick to the front.</p>
-      <div class="get">
-        <a class="download" href="https://github.com/zulfaza/bloodtab/releases/latest">Download for Mac</a>
-        <small>Apple silicon, macOS 15 or later</small>
-      </div>
+  <header class="hero" id="demo">
+    <nav class="corner" aria-label="Main"><a href="#install">install</a><a href="https://github.com/zulfaza/bloodtab">github</a></nav>
+    <div class="lockup"><svg viewBox="-94 -78 188 168" aria-hidden="true"><path d="M-5-75Q0-82 5-75C23-49 63-6 63 25A63 63 0 0 1-63 25C-63-6-23-49-5-75Z" transform="translate(-34 6) scale(.92)" fill="#5c5955"/><path d="M-5-75Q0-82 5-75C23-49 63-6 63 25A63 63 0 0 1-63 25C-63-6-23-49-5-75Z" transform="translate(-3 3) scale(.96)" fill="#e2ded6" stroke="#0a0a0a" stroke-width="7"/><path d="M-5-75Q0-82 5-75C23-49 63-6 63 25A63 63 0 0 1-63 25C-63-6-23-49-5-75Z" transform="translate(30 0)" fill="currentColor" stroke="#0a0a0a" stroke-width="7"/></svg><span>BLOODTAB</span></div>
+    <h1>a window switcher for macOS.<br>hold <button class="stamp" id="key-option" aria-pressed="false">option</button>, tap <button class="stamp" id="key-tab">tab</button>, let go.</h1>
+    <p class="lead">it shows a preview of every window on the current desktop and brings the one you pick to the front.</p>
+    <p class="note"><b>not notarized.</b> macOS can block the first launch. <a href="#install">how to allow it</a></p>
+    <div class="get">
+      <a class="box main" href="https://github.com/zulfaza/bloodtab/releases/latest">Download for Mac <span>Apple silicon, macOS 15+</span></a>
+      <a class="out" href="https://github.com/zulfaza/bloodtab">source on GitHub</a>
     </div>
 
+    <p id="status" role="status">hold A and tap S, or click TAB above.</p>
+    <p class="caption">on this page, hold <strong>A</strong> for option and tap <strong>S</strong> for tab. your own window switcher can take the real keys.</p>
     <div class="screen">
       <div class="desktop" id="desktop">
-        <img class="wallpaper" src="/drops.svg" alt="" width="1440" height="700">
+        <img class="wallpaper" src="/drops.png" alt="" width="1440" height="700">
         <div class="menubar" aria-hidden="true">
           <b id="front-app"></b><span>File</span><span>Edit</span><span>View</span><span>Window</span>
           <svg class="tray" viewBox="0 0 200 180"><g fill="currentColor"><path d="M-5-75Q0-82 5-75C23-49 63-6 63 25A63 63 0 0 1-63 25C-63-6-23-49-5-75Z" transform="translate(56 89) scale(.76)" opacity=".45"/><path d="M-5-75Q0-82 5-75C23-49 63-6 63 25A63 63 0 0 1-63 25C-63-6-23-49-5-75Z" transform="translate(90 88) scale(.82)" opacity=".7"/><path d="M-5-75Q0-82 5-75C23-49 63-6 63 25A63 63 0 0 1-63 25C-63-6-23-49-5-75Z" transform="translate(127 86) scale(.9)"/></g></svg>
@@ -74,78 +64,79 @@
         </div>
         <noscript><img src="/preview.png" alt="The BloodTab grid with eight window previews"></noscript>
         <div id="windows" aria-hidden="true"></div>
+        <div id="dock" role="group" aria-label="Dock"></div>
         <div id="switcher" role="group" aria-label="Window switcher demo"></div>
       </div>
     </div>
+    <p class="caption under">the windows are yours: drag a title bar, pull the bottom right corner, use the three window buttons, or open an app from the dock. <button id="reset" type="button">reset windows</button></p>
+  </header>
 
-    <div class="held">
-      <p id="status" role="status">Press the keys above, or use your keyboard.</p>
-      <div class="keys" role="group" aria-label="Keys that work while the grid is open">
-        <button data-code="KeyW"><kbd>W</kbd>Close</button>
-        <button data-code="KeyM"><kbd>M</kbd>Minimize</button>
-        <button data-code="KeyH"><kbd>H</kbd>Hide app</button>
-        <button data-code="KeyQ"><kbd>Q</kbd>Quit app</button>
-        <button data-code="Enter"><kbd>return</kbd>Switch now</button>
-        <button data-code="Escape"><kbd>esc</kbd>Cancel</button>
+  <section class="band">
+    <div class="rail"><h2>Keep holding</h2><p>these keys work while you hold option, or A on this page. you can also click them.</p></div>
+    <div class="keys" role="group" aria-label="Keys that work while the grid is open">
+      <button data-code="KeyW"><kbd>W</kbd>close the window</button>
+      <button data-code="KeyM"><kbd>M</kbd>minimize the window</button>
+      <button data-code="KeyH"><kbd>H</kbd>hide the app</button>
+      <button data-code="KeyQ"><kbd>Q</kbd>quit the app</button>
+      <button data-code="ArrowLeft"><kbd>left</kbd>select the previous window</button>
+      <button data-code="ArrowRight"><kbd>right</kbd>select the next window</button>
+      <button data-code="Enter"><kbd>return</kbd>switch now</button>
+      <button data-code="Escape"><kbd>esc</kbd>cancel</button>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="rail"><h2>One app only</h2><p>hold <strong>option</strong> and tap <strong>`</strong> to see only the windows of the app in front.</p><p>you can record other keys in Settings. with Command-Tab, BloodTab replaces the macOS app switcher while it runs.</p></div>
+    <div>
+      <p class="caption">Harbor has two windows open.</p>
+      <div class="frame drops" style="--w:880"><div id="same-app" class="still" role="img" aria-label="A grid with two windows of one browser. The second window is selected."></div></div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="rail"><h2>Appearance</h2><p>a sample of the settings in the app. you can also change the preview size, columns, spacing and labels.</p></div>
+    <form id="look" aria-label="Appearance settings demo">
+      <div class="tabs" role="radiogroup" aria-label="Background style and theme">
+        <label><input type="radio" name="background" value="solid"><span>Solid</span></label>
+        <label><input type="radio" name="background" value="frosted" checked><span>Frosted</span></label>
+        <i></i>
+        <label><input type="radio" name="theme" value="dark" checked><span>Dark</span></label>
+        <label><input type="radio" name="theme" value="light"><span>Light</span></label>
       </div>
-    </div>
-  </section>
-
-  <section class="pair same">
-    <div class="words">
-      <h2>Stay in one app</h2>
-      <p>Hold <kbd>option</kbd> and tap <kbd>`</kbd> to see only the windows of the app in front.</p>
-      <p>Prefer other keys? Record your own in Settings. If you pick Command-Tab, BloodTab replaces the macOS app switcher while it runs.</p>
-    </div>
-    <div class="frame" style="--w:640"><div id="same-app" class="still" role="img" aria-label="A grid with two windows of one browser. The second window is selected."></div></div>
-  </section>
-
-  <section class="pair look">
-    <form class="settings" id="look" aria-label="Appearance settings demo">
-      <fieldset><legend>Background</legend>
-        <div class="row"><span id="l-style">Style</span><div class="segments" role="radiogroup" aria-labelledby="l-style">
-          <label><input type="radio" name="background" value="solid"><span>Solid</span></label>
-          <label><input type="radio" name="background" value="frosted" checked><span>Frosted</span></label>
-        </div></div>
-        <label class="row">Opacity<input type="range" name="opacity" min="0" max="100" value="70"></label>
-        <div class="row"><span id="l-theme">Theme</span><div class="segments" role="radiogroup" aria-labelledby="l-theme">
-          <label><input type="radio" name="theme" value="light" checked><span>Light</span></label>
-          <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
-        </div></div>
-      </fieldset>
-      <fieldset><legend>Tiles</legend>
-        <label class="row">Corner radius<input type="range" name="radius" min="0" max="40" value="18"></label>
-        <label class="row">Unselected opacity<input type="range" name="unselected" min="10" max="100" value="100"></label>
-      </fieldset>
-      <fieldset><legend>Selection</legend>
-        <label class="row">Highlight color<input type="color" name="highlight" value="#e0184a"></label>
-      </fieldset>
+      <div class="frame drops" style="--w:880"><div id="look-panel" class="still" role="img" aria-label="A grid with two windows that shows the selected appearance"></div></div>
+      <div class="sliders">
+        <label>background opacity<input type="range" name="opacity" min="0" max="100" value="55"></label>
+        <label>corner radius<input type="range" name="radius" min="0" max="40" value="10"></label>
+        <label>unselected opacity<input type="range" name="unselected" min="10" max="100" value="100"></label>
+        <label>highlight color<input type="color" name="highlight" value="#0a7dff"></label>
+      </div>
     </form>
-    <div class="words">
-      <h2>Change how it looks</h2>
-      <p>These controls are a sample of the Appearance settings. The app also sets the preview size, columns, spacing and labels.</p>
-      <div class="frame drops" style="--w:640"><div id="look-panel" class="still" role="img" aria-label="A grid with two windows that shows the selected appearance"></div></div>
-    </div>
   </section>
 
-  <section class="install" id="install">
-    <div class="install-head">
-      <h2>Install</h2>
-      <a class="download" href="https://github.com/zulfaza/bloodtab/releases/latest">Download for Mac</a>
-    </div>
+  <section class="band" id="install">
+    <div class="rail"><h2>Install</h2><p>macOS asks for two permissions. BloodTab needs the first one to switch windows.</p><p><a class="out" href="https://github.com/zulfaza/bloodtab/releases/latest">download</a></p></div>
     <ol>
-      <li><h3>Move it to Applications</h3><p>Open the zip file from the latest release and drag BloodTab to Applications.</p></li>
-      <li><h3>Allow the first launch</h3><p>Apple has not notarized BloodTab, so macOS can block it. Open System Settings, then Privacy &amp; Security, and click Open Anyway.</p></li>
-      <li><h3>Let it switch windows</h3><p>Click Open Settings when BloodTab asks for permission, and turn on BloodTab. The shortcuts start to work immediately.</p></li>
-      <li><h3>Turn on previews</h3><p>In Privacy &amp; Security, open Screen &amp; System Audio Recording and enable BloodTab. Without this, the grid shows app icons.</p></li>
+      <li><h3>move it to Applications</h3><p>open the zip file from the latest release and drag BloodTab to Applications.</p></li>
+      <li><h3>allow the first launch</h3><p>Apple has not notarized BloodTab, so macOS can block it. open System Settings, then Privacy &amp; Security, and click Open Anyway.</p></li>
+      <li><h3>let it switch windows</h3><p>click Open Settings when BloodTab asks for permission, and turn on BloodTab. the shortcuts start to work immediately.</p></li>
+      <li><h3>turn on previews</h3><p>in Privacy &amp; Security, open Screen &amp; System Audio Recording and enable BloodTab. without this, the grid shows app icons.</p></li>
     </ol>
-    <p class="privacy">BloodTab keeps up to 16 previews, in memory only. It connects to the internet only when you click Check for Updates.</p>
+  </section>
+
+  <section class="band">
+    <div class="rail"><h2>Private</h2></div>
+    <p class="wide">BloodTab keeps up to 16 previews, in memory only. it connects to the internet only when you click Check for Updates.</p>
+  </section>
+
+  <section class="band">
+    <div class="rail"><h2>Inspired by</h2></div>
+    <div class="credits">
+      <a href="https://github.com/lwouis/alt-tab-macos"><img src="/credits/alttab.png" alt="" width="56" height="56" loading="lazy"><span><b>AltTab</b>by lwouis</span></a>
+      <a href="https://github.com/ejbills/DockDoor"><img src="/credits/dockdoor.png" alt="" width="56" height="56" loading="lazy"><span><b>DockDoor</b>by ejbills</span></a>
+      <p>both also show window previews on macOS. thank you for the ideas.</p>
+    </div>
   </section>
 </main>
-
-<footer>
-  <p>The apps and windows on this page are invented.</p>
-  <p><a href="https://github.com/zulfaza/bloodtab">Source on GitHub</a> <a href="https://github.com/zulfaza/bloodtab/releases">All releases</a></p>
-</footer>
+<footer>the apps and windows on this page are invented. written in <a href="https://blood-lang.org/">Blood</a>. <a href="https://github.com/zulfaza/bloodtab/releases">all releases</a></footer>
 </body>
 </html>
