@@ -24,10 +24,21 @@ priv extern service Keys {
 priv enum Recorder { Shortcut(Scope), Back }
 
 @derive(Copy)
-priv enum Input { Forward, Backward, AppForward, AppBackward, Up, Down, Select, Letter(u32), Click, Cancel, Settings, Record(Recorder), ResetShortcuts, ResetStyle, ChangeLogin, CheckUpdates, PickApps, RemoveApp, AppsPicked, TapClosed, Other }
+priv enum Input { Forward, Backward, AppForward, AppBackward, Up, Down, Select, Letter(u32), Click, Cancel, Settings, Record(Recorder), ResetShortcuts, ResetStyle, ChangeLogin, CheckUpdates, PickApps, RemoveApp, AppsPicked, TapClosed, Release, Other }
 
 @derive(Copy)
 priv enum Wait { Forever, Seconds(f64) }
+
+priv fn wake() needs { Keys, UI, Menu } {
+    let pool = UI.pool()
+    defer UI.drain(pool)
+    Keys.post(UI.shared(UI.application()), input_event(21), false)
+}
+
+priv fn time_left(since: u64, limit: u64) -> Wait {
+    let elapsed = std.perf.now_ns() - since
+    .Seconds(if elapsed < limit { (limit - elapsed).to_f64() / 1000000000.0 } else { 0.0 })
+}
 
 priv fn next_event(wait: Wait) -> Option<Ref> needs { Keys, UI } {
     let until = match wait {
@@ -61,6 +72,7 @@ priv fn receive(wait: Wait) -> Input needs { Keys, UI } {
             17 => .PickApps
             18 => .RemoveApp
             19 => .AppsPicked
+            20 => .Release
             code => if code >= 256 { .Letter((code - 256).to_u32()) } else { .Other }
         }
     }
@@ -139,8 +151,10 @@ priv fn choose(panel: Panel, move list: Vec<Choice>, mut scan: Scan, start: Star
                 checked = std.perf.now_ns()
                 if updated_choices(list, scan) is .Some(_) { break }
             }
-            let input = receive(.Seconds(0.005))
+            let wait = if pointer is .Some(_) { Wait.Seconds(0.1) } else if held_long { time_left(started, 65000000) } else { time_left(start.pressed, 40000000) }
+            let input = receive(wait)
             if input is .Cancel { return .None }
+            if input is .Release { break }
             if input is .Select { return .Some(list[selected]) }
             if input is .Letter(code) && pointer is .Some(_) && read_action(code) is .Some(action) {
                 if !perform(action, list[selected]) {
@@ -263,7 +277,7 @@ priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Matching, Login, Updates
                 tap = .Closed
                 Menu.title(status, text(c"BloodTab — Permission required"))
             }
-            .Up | .Down | .Select | .Letter(_) | .Click | .Cancel | .Other => continue
+            .Up | .Down | .Select | .Letter(_) | .Click | .Cancel | .Release | .Other => continue
         }
     }
     0

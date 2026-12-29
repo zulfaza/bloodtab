@@ -46,7 +46,7 @@ priv fn read_windows(app: Ref, hidden: bool, entries: Ref) needs { Mac, Access, 
     }
 }
 
-priv fn scan_app(cache: Ref, pid: i32, hidden: bool) needs { Capture, Mac, Access, UI, Updates, Form, Prefs, objc.BlockSys } {
+priv fn scan_app(cache: Ref, pid: i32, hidden: bool) needs { Capture, Keys, Menu, Mac, Access, UI, Updates, Form, Prefs, objc.BlockSys } {
     let _ = Capture.retain(cache)
     let block = Capture.worker { =>
         let pool = UI.pool()
@@ -59,12 +59,13 @@ priv fn scan_app(cache: Ref, pid: i32, hidden: bool) needs { Capture, Mac, Acces
         defer Mac.release(entries)
         read_windows(app, hidden, entries)
         Capture.store(cache, entries, UI.number(Access.number_class(), pid))
+        if Mac.count(entries) > 0 { wake() }
     }
     Capture.submit(Capture.queue(33, 0), block)
     objc.once_block_release(move block)
 }
 
-priv fn start_scan(source: Source) -> Scan needs { Capture, Mac, Access, UI, Updates, Form, Prefs, Matching, Menu, objc.BlockSys } {
+priv fn start_scan(source: Source) -> Scan needs { Capture, Mac, Access, UI, Updates, Form, Prefs, Matching, Menu, Keys, objc.BlockSys } {
     let scan = Scan { cache: UI.create(Capture.cache_class()), pending: Vec<Ref>.new(), found: Vec<Choice>.new(), source, filters: load_filters(source) }
     let apps = Mac.apps(Menu.workspace(Menu.workspace_class()))
     for i in 0..Mac.count(apps) {
