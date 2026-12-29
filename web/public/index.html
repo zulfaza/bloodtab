@@ -177,7 +177,7 @@ footer p a:hover { color: var(--bone); }
   background: rgb(var(--base) / var(--alpha)); box-shadow: inset 0 0 0 1px var(--edge), 0 calc(20 * var(--u)) calc(60 * var(--u)) #000b;
   font-family: var(--system);
 }
-.panel.light { --base: 245 245 247; --edge: #ccccd1; --neutral: #d1d1d6; --name: #1a1a1c; --title: #5c5c61; }
+.panel.light { --base: 245 245 247; --edge: #ccccd1; --neutral: #d1d1d6; --name: #1a1a1c; --title: #2e2e32; }
 .panel.frosted { backdrop-filter: blur(calc(28 * var(--u))) saturate(1.5); -webkit-backdrop-filter: blur(28px) saturate(1.5); }
 .tile {
   position: relative; height: calc(220.5 * var(--u)); padding: 0; border: 0; overflow: hidden; text-align: left; background: none; cursor: pointer;
@@ -294,7 +294,7 @@ footer p a:hover { color: var(--bone); }
       </div>
       <div class="frame drops" style="--w:880"><div id="look-panel" class="still" role="img" aria-label="A grid with two windows that shows the selected appearance"></div></div>
       <div class="sliders">
-        <label>background opacity<input type="range" name="opacity" min="0" max="100" value="55"></label>
+        <label>background opacity<input type="range" name="opacity" min="0" max="100" value="70"></label>
         <label>corner radius<input type="range" name="radius" min="0" max="40" value="10"></label>
         <label>unselected opacity<input type="range" name="unselected" min="10" max="100" value="100"></label>
         <label>highlight color<input type="color" name="highlight" value="#0a7dff"></label>
@@ -945,7 +945,7 @@ applyLook();
 
 const sweeps = [
   { name: "radius", rest: 10, peak: 36 },
-  { name: "opacity", rest: 55, peak: 5 },
+  { name: "opacity", rest: 70, peak: 5 },
   { name: "unselected", rest: 100, peak: 25 },
 ];
 const highlights = ["#ee2e48", "#2fa866", "#0a7dff"];
