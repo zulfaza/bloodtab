@@ -109,7 +109,11 @@ struct App {
 
 guard CGPreflightPostEventAccess() else { fatalError("Enable Accessibility for this terminal.") }
 print("Allocated KiB")
-let apps = [App("BloodTab", 58, .maskAlternate), App("DockDoor", 55, .maskCommand)]
+let apps = [
+    App("BloodTab", 58, .maskAlternate),
+    App("DockDoor", 55, .maskCommand),
+    App("AltTab", 59, .maskControl),
+]
 print("Do not use the keyboard or mouse during the run.")
 let idle = apps.map { Usage($0.pid) }
 let start = CACurrentMediaTime()
