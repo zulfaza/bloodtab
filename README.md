@@ -2,7 +2,7 @@
 
 BloodTab switches windows on the current macOS desktop. It runs on Apple silicon.
 
-![The BloodTab grid with eight window previews. The Packing list window is selected.](web/public/preview.png)
+![The BloodTab grid with seven window previews and one app with no windows. The Packing list window is selected.](web/public/preview.png)
 
 The apps and windows in this image are invented. See [bloodtab.makarima.dev](https://bloodtab.makarima.dev) for a demo.
 
@@ -115,7 +115,7 @@ Quit BloodTab. Drag `build/BloodTab.app` to Applications. The first update from 
 The site in `web/public` is static and has no build step. To see it at `http://localhost:8000`, run this command in `web`:
 
 ```sh
-python3 -m http.server --directory public
+python3 -m http.server --bind 127.0.0.1 --directory public
 ```
 
 The `Website` workflow checks each pull request that changes `web`. A push of such a change to `main` publishes the site to `bloodtab.makarima.dev` with the [Cloudflare CLI](https://developers.cloudflare.com/cf/). The workflow needs the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.

@@ -153,14 +153,14 @@ function draw(message) {
   const focused = switcher.contains(document.activeElement);
   switcher.innerHTML = `<div class="panel" style="--cols:${Math.min(columns, list.length)}">${list.slice(page, page + columns * 2).map((item, i) => tile(item, page + i === grid.selected, "button", page + i)).join("")}</div>`;
   if (focused) switcher.querySelector(".on").focus();
-  const release = { Alt: "let go of option", KeyA: "let go of A" }[held] ?? "click OPTION";
+  const release = { Alt: "let go of Option", KeyA: "let go of A" }[held] ?? "click OPTION or a tile";
   status.textContent = `${release} to switch to ${itemName(list[grid.selected])}.`;
 }
 
 function move(step) {
   const count = items().length;
   if (count === 0) {
-    close("no app is open. click one in the dock.");
+    close("no app is open. click one in the Dock.");
     return;
   }
   const from = grid.kind === "open" ? grid.selected : state.order.length === 0 && step > 0 ? -1 : 0;
@@ -219,7 +219,7 @@ function change(code) {
   apply(code, before[grid.selected]);
   const next = items();
   if (next.length === 0 || (hadVisible && state.order.length === 0)) {
-    close("no visible window remains, so the grid closed. open an app from the dock.");
+    close("no visible window remains, so the grid closed. open an app from the Dock.");
     return;
   }
   grid = { kind: "open", selected: selectionAfter(before, next) };
@@ -231,7 +231,7 @@ function press(code) {
   const row = (step) => { if (grid.selected + step >= 0 && grid.selected + step < items().length) move(step); };
   const actions = {
     ArrowLeft: () => move(-1), ArrowRight: () => move(1), ArrowUp: () => row(-columns), ArrowDown: () => row(columns),
-    Enter: letGo, Escape: () => close("cancelled. the same window stays in front."),
+    Enter: letGo, Escape: () => close("canceled. the same window stays in front."),
     KeyW: () => change("KeyW"), KeyM: () => change("KeyM"), KeyH: () => change("KeyH"), KeyQ: () => change("KeyQ"),
   };
   if (!(code in actions)) return false;
@@ -350,7 +350,7 @@ function zoom(node) {
 }
 
 const windowActions = {
-  close: (node) => { apply("KeyW", { kind: "window", id: node.dataset.id }); draw(`closed ${windows[node.dataset.id].title}. its app is still in the dock.`); },
+  close: (node) => { apply("KeyW", { kind: "window", id: node.dataset.id }); draw(`closed ${windows[node.dataset.id].title}. its app is still in the Dock.`); },
   minimize: (node) => { apply("KeyM", { kind: "window", id: node.dataset.id }); draw(`minimized ${windows[node.dataset.id].title}. the grid still shows it.`); },
   zoom: (node) => { zoom(node); draw(); },
 };
@@ -407,7 +407,7 @@ layer.addEventListener("dblclick", (event) => {
 desktop.addEventListener("pointerdown", (event) => {
   if (grid.kind === "closed" || event.target.closest(".window, #dock, .panel")) return;
   stopIntro();
-  close("cancelled. the same window stays in front.");
+  close("canceled. the same window stays in front.");
 });
 find("#reset").addEventListener("click", () => {
   stopIntro();

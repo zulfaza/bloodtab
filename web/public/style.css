@@ -34,7 +34,7 @@ h1 { font-size: clamp(1.05rem, 2.2vw, 1.5rem); font-weight: 400; line-height: 1.
 .stamp, kbd { background: var(--red); color: var(--ground); font-weight: 700; text-transform: uppercase; }
 .stamp { padding: 0 .42em; line-height: 1.4; }
 .stamp:hover, .stamp.down { background: var(--bone); }
-.lead { max-width: 62ch; margin-top: 8px; }
+.lead { max-width: 70ch; margin-top: 8px; }
 .note { color: var(--ash); margin-top: 14px; }
 .note b { color: var(--red); font-weight: 400; }
 .note a { color: inherit; text-decoration: underline; text-underline-offset: .3em; }
@@ -85,6 +85,12 @@ li { counter-increment: s; display: grid; grid-template-columns: 2.4em 1fr; }
 li::before { content: counter(s); grid-row: span 2; color: var(--red); font-weight: 700; }
 h3 { font-size: 1em; font-weight: 700; }
 li p { max-width: 66ch; color: var(--ash); }
+table { width: 100%; max-width: 760px; border-collapse: collapse; }
+th, td { padding: 7px 0 7px 12px; text-align: right; font-weight: 400; border-bottom: 1px solid var(--line); }
+tbody th { padding-left: 0; text-align: left; color: var(--ash); }
+thead th { color: var(--ash); }
+thead th:nth-child(2) { color: var(--red); font-weight: 700; }
+tbody td:nth-child(2) { font-weight: 700; }
 .credits { display: flex; flex-wrap: wrap; gap: 20px 56px; }
 .credits a { display: flex; align-items: center; gap: 16px; color: var(--ash); }
 .credits a:hover { text-decoration: none; }
@@ -156,6 +162,7 @@ footer a { color: inherit; text-decoration: underline; text-underline-offset: .3
   .still { --w: 620 !important; }
   .wallpaper, .drops { image-rendering: auto; }
   .keys, .sliders { grid-template-columns: 1fr; }
+  table { font-size: .8rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
