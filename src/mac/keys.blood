@@ -184,9 +184,11 @@ priv fn cycle(mut panel: Panel, keymap: u64, initial: Input) needs { Menu, Mac, 
         let .Some(app) = Mac.active(Menu.workspace(Menu.workspace_class())) else { return }
         .App(Mac.pid(app))
     } else { .AllApps }
-    let scan = start_scan(source)
-    defer Capture.release(scan.cache)
     let windows = snapshot()
+    let apps = regular_apps(panel.apps, windows)
+    defer Mac.release(apps)
+    let scan = start_scan(source, apps)
+    defer Capture.release(scan.cache)
     let previous: u64 = if hides_current(windows, scan) { 0 } else { 1 }
     let list = list_choices(windows, scan)
     if list.len() <= previous {

@@ -13,6 +13,14 @@ priv extern service Mac {
     fn policy(app: Ref) -> i64
     @objc("runningApplications")
     fn apps(workspace: Ref) -> Ref
+    @objc("isTerminated")
+    fn terminated(app: Ref) -> bool
+    @objc("containsObject:")
+    fn contains(apps: Ref, app: Ref) -> bool
+    @objc("notificationCenter")
+    fn notifications(workspace: Ref) -> Ref
+    @objc("addObserver:selector:name:object:")
+    fn observe(center: Ref, target: Ref, action: Ref, name: Ref, sender: Option<Ref>)
     @objc("frontmostApplication")
     fn active(workspace: Ref) -> Option<Ref>
     @objc("processIdentifier")
@@ -65,6 +73,33 @@ priv fn has_window(list: Vec<Choice>, id: u32) -> bool {
     false
 }
 
+priv fn make_app_cache() -> Ref needs { Capture, Mac, Menu, UI } {
+    let cache = UI.create(Capture.cache_class())
+    let center = Mac.notifications(Menu.workspace(Menu.workspace_class()))
+    let clear = Menu.selector(c"removeAllObjects")
+    Mac.observe(center, cache, clear, text(c"NSWorkspaceDidLaunchApplicationNotification"), .None)
+    Mac.observe(center, cache, clear, text(c"NSWorkspaceDidTerminateApplicationNotification"), .None)
+    cache
+}
+
+priv fn regular_apps(cache: Ref, windows: Vec<Window>) -> Ref needs { Capture, Form, Mac, Menu, UI } {
+    let name = text(c"apps")
+    let apps = if Capture.get(cache, name) is .Some(known) { Capture.retain(known) } else {
+        let found = UI.create(Form.array_class())
+        let all = Mac.apps(Menu.workspace(Menu.workspace_class()))
+        for i in 0..Mac.count(all) {
+            let app = Mac.item(all, i)
+            if Mac.policy(app) == 0 { Form.push(found, app) }
+        }
+        Capture.store(cache, found, name)
+        found
+    }
+    for window in windows {
+        if !Mac.contains(apps, window.app) { Form.push(apps, window.app) }
+    }
+    apps
+}
+
 priv fn list_choices(windows: Vec<Window>, scan: Scan) -> Vec<Choice> needs { Menu, Mac, UI, Matching, Apps, Updates } {
     let list = Vec<Choice>.new()
     let owners = Vec<i32>.new()
@@ -80,10 +115,9 @@ priv fn list_choices(windows: Vec<Window>, scan: Scan) -> Vec<Choice> needs { Me
         if !hides_window(scan.filters, window) { list.push(item) }
     }
     if scan.source is .App(_) { return list }
-    let apps = Mac.apps(Menu.workspace(Menu.workspace_class()))
-    for i in 0..Mac.count(apps) {
-        let app = Mac.item(apps, i)
-        if Mac.policy(app) != 0 || hides_app(scan.filters, app) { continue }
+    for i in 0..Mac.count(scan.apps) {
+        let app = Mac.item(scan.apps, i)
+        if Mac.terminated(app) || Mac.policy(app) != 0 || hides_app(scan.filters, app) { continue }
         let pid = Mac.pid(app)
         let listed = for owner in owners {
             if owner == pid { break true }

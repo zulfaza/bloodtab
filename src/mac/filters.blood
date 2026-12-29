@@ -34,6 +34,7 @@ priv fn contains_text(entries: Vec<Ref>, value: Ref) -> bool needs { Updates } {
 }
 
 priv fn hides_app(filters: Filters, app: Ref) -> bool needs { Apps, Updates } {
+    if filters.apps.len() == 0 { return false }
     if Apps.identifier(app) is .Some(identifier) { contains_text(filters.apps, identifier) } else { false }
 }
 
