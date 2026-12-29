@@ -157,10 +157,10 @@ footer p a:hover { color: var(--bone); }
 .window.gone { opacity: 0; transform: scale(.94); pointer-events: none; }
 .bar { position: absolute; inset: 0 0 auto; touch-action: none; }
 .lights { position: absolute; inset: 0; }
-.light { position: absolute; top: 0; height: 100%; display: grid; place-items: center; cursor: pointer; }
-.light svg { width: 100%; opacity: 0; }
-.light path { fill: none; stroke: #0a0a0a; stroke-width: 1.8; }
-.lights:has(.light:hover) svg { opacity: .75; }
+.traffic { position: absolute; top: 0; height: 100%; display: grid; place-items: center; cursor: pointer; }
+.traffic svg { width: 100%; opacity: 0; }
+.traffic path { fill: none; stroke: #0a0a0a; stroke-width: 1.8; }
+.lights:has(.traffic:hover) svg { opacity: .75; }
 .corner-grip { position: absolute; right: calc(-6 * var(--u)); bottom: calc(-6 * var(--u)); width: calc(30 * var(--u)); height: calc(30 * var(--u)); cursor: nwse-resize; touch-action: none; }
 #dock { position: absolute; z-index: 40; left: 50%; bottom: calc(8 * var(--u)); translate: -50%; display: flex; gap: calc(8 * var(--u)); padding: calc(7 * var(--u)) calc(9 * var(--u)) calc(10 * var(--u)); background: #1f1f20d9; border-radius: calc(17 * var(--u)); box-shadow: inset 0 0 0 1px #3d3d40; }
 #dock button { position: relative; padding: 0; }
@@ -500,9 +500,9 @@ let state = fresh();
 let held = "none"; // "none", "click", or "KeyA" while that key is down
 let grid = { kind: "closed" };
 
-const light = (action, x, w, mark) => `<i class="light" data-action="${action}" style="left:${((x - 10) / w) * 100}%;width:${(20 / w) * 100}%"><svg viewBox="0 0 20 20"><path d="${mark}"/></svg></i>`;
+const traffic = (action, x, w, mark) => `<i class="traffic" data-action="${action}" style="left:${((x - 10) / w) * 100}%;width:${(20 / w) * 100}%"><svg viewBox="0 0 20 20"><path d="${mark}"/></svg></i>`;
 for (const [id, { w, h }] of Object.entries(windows)) {
-  layer.insertAdjacentHTML("beforeend", `<div class="window" data-id="${id}">${picture(id, "art")}<div class="bar" style="height:${(34 / h) * 100}%"><span class="lights">${light("close", 20, w, "m7 7 6 6M13 7l-6 6")}${light("minimize", 40, w, "M6.5 10h7")}${light("zoom", 60, w, "M10 6.500v7M6.500 10h7")}</span></div><i class="corner-grip"></i></div>`);
+  layer.insertAdjacentHTML("beforeend", `<div class="window" data-id="${id}">${picture(id, "art")}<div class="bar" style="height:${(34 / h) * 100}%"><span class="lights">${traffic("close", 20, w, "m7 7 6 6M13 7l-6 6")}${traffic("minimize", 40, w, "M6.5 10h7")}${traffic("zoom", 60, w, "M10 6.500v7M6.500 10h7")}</span></div><i class="corner-grip"></i></div>`);
 }
 dock.innerHTML = Object.keys(icons).map((app) => `<button type="button" data-app="${app}" aria-label="Open ${app}" title="${app}">${icons[app]}</button>`).join("");
 
@@ -761,7 +761,7 @@ layer.addEventListener("pointerdown", (event) => {
   toFront(node.dataset.id);
   close(`${windows[node.dataset.id].title} is in front.`);
   const resizing = event.target.closest(".corner-grip") !== null;
-  if (event.target.closest(".light") || !(resizing || event.target.closest(".bar"))) return;
+  if (event.target.closest(".traffic") || !(resizing || event.target.closest(".bar"))) return;
   event.preventDefault();
 
   const area = layer.getBoundingClientRect();
@@ -795,11 +795,11 @@ layer.addEventListener("pointerdown", (event) => {
   node.addEventListener("pointercancel", stop);
 });
 layer.addEventListener("click", (event) => {
-  const target = event.target.closest(".light");
+  const target = event.target.closest(".traffic");
   if (target) windowActions[target.dataset.action](target.closest(".window"));
 });
 layer.addEventListener("dblclick", (event) => {
-  if (event.target.closest(".bar") && !event.target.closest(".light")) zoom(event.target.closest(".window"));
+  if (event.target.closest(".bar") && !event.target.closest(".traffic")) zoom(event.target.closest(".window"));
 });
 desktop.addEventListener("pointerdown", (event) => {
   if (grid.kind === "closed" || event.target.closest(".window, #dock, .panel")) return;
