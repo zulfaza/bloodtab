@@ -128,7 +128,7 @@ The AltTab and DockDoor values for CPU time are the middle of two medians. Blood
 | Time to open | 113 ms | 126 ms | 190 ms |
 | CPU time for each use | 20 ms | 32 ms | 90 ms |
 
-BloodTab and AltTab wait 100 ms by default before they open. With this delay set to 0, AltTab opened in 25 ms.
+BloodTab waits 100 ms before it opens. AltTab also waits 100 ms by default. With this delay set to 0, AltTab opened in 25 ms.
 
 ## Inspiration
 
