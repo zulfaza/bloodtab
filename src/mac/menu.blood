@@ -95,7 +95,7 @@ priv fn status_menu(app: Ref) -> Ref needs { Menu, UI } {
     let button = Menu.button(item)
     match Menu.image(Menu.image_class(), text(c"MenuBarIconTemplate")) {
         .Some(image) => UI.image(button, .Some(image))
-        .None => Menu.title(button, text(c"⌥⇥"))
+        .None => Menu.title(button, text(c"⌘⇥"))
     }
     Menu.tooltip(button, text(c"BloodTab"))
     let menu = UI.create(Menu.menu_class())

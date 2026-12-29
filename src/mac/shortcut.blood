@@ -37,8 +37,8 @@ priv fn shortcut_keys(scope: Scope) -> ShortcutKeys {
 
 priv fn default_shortcut(scope: Scope) -> Shortcut needs { UI } {
     match scope {
-        .Windows => Shortcut { code: 48, held: 0x80000, label: text(c"⌥⇥") }
-        .App => Shortcut { code: 50, held: 0x80000, label: text(c"⌥`") }
+        .Windows => Shortcut { code: 48, held: 0x100000, label: text(c"⌘⇥") }
+        .App => Shortcut { code: 50, held: 0x100000, label: text(c"⌘`") }
     }
 }
 
