@@ -112,7 +112,7 @@ Quit BloodTab. Drag `build/BloodTab.app` to Applications. The first update from 
 
 ## Website
 
-The site in `web/public` is static and has no build step. The styles and the script are in `index.html`, so a visitor never gets files from two versions during a deployment. To see it at `http://localhost:8000`, run this command in `web`:
+The site in `web/public` is static and has no build step. The styles and the script are in `index.html`, so the page, its styles and its script always come from one version during a deployment. To see it at `http://localhost:8000`, run this command in `web`:
 
 ```sh
 python3 -m http.server --bind 127.0.0.1 --directory public
