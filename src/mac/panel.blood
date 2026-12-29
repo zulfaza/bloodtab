@@ -155,6 +155,7 @@ priv fn text(value: std.ffi.CStr) -> Ref needs { UI } {
 @derive(Copy)
 priv struct Tile { cache_key: Ref, title_key: Ref, view: Ref, icon: Ref, name: Ref, title: Ref, preview: Ref }
 priv struct Panel {
+    previews: Ref
     window: Ref
     blur: Ref
     glass: Option<Ref>
@@ -191,7 +192,7 @@ priv fn label(parent: Ref, font: Ref, tint: Ref) -> Ref needs { UI } {
     field
 }
 
-priv fn make_panel() -> Panel needs { UI, Access, Prefs } {
+priv fn make_panel() -> Panel needs { UI, Access, Prefs, Capture } {
     let window = UI.create(UI.panel())
     UI.style(window, 128)
     UI.auto_hide(window, false)
@@ -233,7 +234,9 @@ priv fn make_panel() -> Panel needs { UI, Access, Prefs } {
         UI.add(view, preview)
         tiles.push(Tile { cache_key, title_key, view, icon, name, title, preview })
     }
-    Panel { window, blur, glass, shade, tiles, style: load_style() }
+    let previews = UI.create(Capture.cache_class())
+    Capture.limit(previews, 16)
+    Panel { previews, window, blur, glass, shade, tiles, style: load_style() }
 }
 
 priv fn apply_style(mut panel: Panel, move next: Style) needs { UI } {

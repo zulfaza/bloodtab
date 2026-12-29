@@ -15,7 +15,7 @@ The table shows the default shortcut. You can change it in Settings.
 | Keys | Action |
 | --- | --- |
 | Tap Option-Tab | Switch to the previous window. |
-| Hold Option and press Tab | Show the grid after 80 ms. Press Tab again to select the next window. |
+| Hold Option and press Tab | Start to load the grid after 40 ms. Press Tab again to select the next window. |
 | Shift-Option-Tab | Select the previous item. |
 | Release Option | Bring the selected window to the front. |
 | Escape while you hold Option | Cancel the selection. |
@@ -41,7 +41,7 @@ macOS can ask to "bypass the system private window picker" for each copy of the 
 
 To see window previews, open System Settings → Privacy & Security → **Screen & System Audio Recording**. Enable **BloodTab**. If necessary, click **+** and select BloodTab in Applications. Restart BloodTab if macOS asks.
 
-BloodTab requests one image per visible window on the current page. It keeps the images in memory while the grid is open. Quick taps skip capture. When macOS blocks capture, the grid shows app icons. If a title is missing, BloodTab also checks Accessibility and ScreenCaptureKit. It shows **Untitled** if the app supplies no title.
+BloodTab requests the selected window first. It keeps up to 16 previews in memory between uses. When the grid opens, BloodTab shows available previews and requests new images for the current page. A preview can show old content until the new image arrives. Quick taps skip capture. When macOS blocks capture, the grid shows app icons. If a title is missing, BloodTab also checks Accessibility and ScreenCaptureKit. It shows **Untitled** if the app supplies no title.
 
 BloodTab uses the private macOS function `_AXUIElementGetWindow` to match a window to its Accessibility object. A macOS update can change this function. An app that does not support Accessibility can reject a switch.
 

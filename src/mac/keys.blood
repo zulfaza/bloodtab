@@ -86,7 +86,7 @@ priv fn choose(panel: Panel, list: Vec<Choice>, start: Start) -> Option<u64> nee
             defer UI.drain(pool)
             update_page(mut page, panel, list)
             let elapsed = std.perf.now_ns() - started
-            if pointer is .None && (page.state is .Done || elapsed >= 65000000) {
+            if pointer is .None && (page.ready || page.state is .Done || elapsed >= 65000000) {
                 reveal(panel)
                 pointer = .Some(UI.pointer(panel.window))
             }
@@ -125,7 +125,7 @@ priv fn cycle(mut panel: Panel, initial: Input) needs { Menu, Mac, UI, Prefs, Ac
     let cancel = bind_key(53, carbon_flags(held), 3)
     defer unbind(cancel)
     let opened = std.perf.now_ns()
-    while is_held(held) && std.perf.now_ns() - opened < 80000000 {
+    while is_held(held) && std.perf.now_ns() - opened < 40000000 {
         match receive(.Seconds(0.005)) {
             .Cancel => return
             .Forward => selected = (selected + 1) % list.len()
