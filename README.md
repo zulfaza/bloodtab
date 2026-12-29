@@ -116,7 +116,7 @@ To compare BloodTab, AltTab, and DockDoor:
 
 The script measures app size and 5 seconds of idle CPU for each main process. It then runs 10 trials to measure peak memory, time to open, and CPU time. Repeat the run if it reports a miss.
 
-These results are from one Mac (Apple M4, macOS 27.3.1, 29 December 2026). AltTab and DockDoor values are the middle of two medians from two runs in opposite app order. BloodTab values are the middle of three medians from separate later runs on the same day with BloodTab only. They are for the version after 0.4.1, which is not released yet.
+These results are from one Mac (Apple M4, macOS 27.3.1, 29 December 2026). AltTab and DockDoor values are the middle of two medians from two runs in opposite app order. BloodTab values are the middle of three medians from separate later runs on the same day with BloodTab only. They are for a build from just before 0.5.0, without the daily update check.
 
 The AltTab and DockDoor values for CPU time are the middle of two medians. BloodTab and AltTab did not run at the same time. In an earlier test with all three apps open, both used 33 ms, because AltTab reads the accessibility data of BloodTab. The DockDoor values are from the runs with all three apps.
 
