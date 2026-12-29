@@ -47,6 +47,14 @@ priv fn save_shortcut(shortcut: Shortcut) needs { UI, Prefs, Access } {
     Prefs.put(prefs, shortcut.label, setting_key(.ShortcutLabel))
 }
 
+priv fn reset_shortcuts() needs { UI, Prefs, Access } {
+    let prefs = Prefs.shared(Prefs.class())
+    Prefs.remove(prefs, setting_key(.ShortcutKey))
+    Prefs.remove(prefs, setting_key(.ShortcutModifiers))
+    Prefs.remove(prefs, setting_key(.ShortcutLabel))
+    save_back(.ShiftedShortcut)
+}
+
 priv fn load_back(shortcut: Shortcut) -> Back needs { UI, Prefs } {
     let prefs = Prefs.shared(Prefs.class())
     let .Some(name) = Prefs.string(prefs, setting_key(.BackName)) else { return .ShiftedShortcut }

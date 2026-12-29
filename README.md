@@ -35,6 +35,8 @@ To change the shortcut, click it and press the new keys. Use Command, Option or 
 
 To change the key that goes back, click **Go back** and press a key, with or without Shift. BloodTab uses it together with the modifier keys of the main shortcut. The default is Shift with the main shortcut. To restore it, press Shift and the main key.
 
+Each section has a **Reset to Defaults** button. It resets only the settings in that section.
+
 BloodTab makes the tiles smaller if they do not fit on the screen.
 
 ## Previews

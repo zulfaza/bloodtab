@@ -33,7 +33,7 @@ priv extern service Keys {
 priv enum Recorder { Switch, Back }
 
 @derive(Copy)
-priv enum Input { Forward, Backward, Cancel, Settings, Record(Recorder), Other }
+priv enum Input { Forward, Backward, Cancel, Settings, Record(Recorder), ResetShortcuts, ResetStyle, Other }
 
 priv fn bind_key(code: u32, flags: u32, id: u32) -> Option<Ref> needs { Keys } {
     let handle: u64 = 0
@@ -63,6 +63,8 @@ priv fn receive(wait: Wait) -> Input needs { Keys, UI } {
         return match Keys.event_data(event) {
             1 => .Record(.Switch)
             2 => .Record(.Back)
+            3 => .ResetShortcuts
+            4 => .ResetStyle
             _ => .Settings
         }
     }
@@ -117,7 +119,7 @@ priv fn choose(panel: Panel, list: Vec<Choice>, start: Start) -> Option<u64> nee
                 .Cancel => return .None
                 .Forward => selected = (selected + 1) % list.len()
                 .Backward => selected = (selected + list.len() - 1) % list.len()
-                .Settings | .Record(_) | .Other => continue
+                .Settings | .Record(_) | .ResetShortcuts | .ResetStyle | .Other => continue
             }
             if selected < page.first || selected >= page.first + page_size(panel.style) { break }
             highlight(panel, selected)
@@ -139,7 +141,7 @@ priv fn cycle(mut panel: Panel, initial: Input) needs { Menu, Mac, UI, Prefs, Ac
             .Cancel => return
             .Forward => selected = (selected + 1) % list.len()
             .Backward => selected = (selected + list.len() - 1) % list.len()
-            .Settings | .Record(_) | .Other => continue
+            .Settings | .Record(_) | .ResetShortcuts | .ResetStyle | .Other => continue
         }
     }
     if is_held(held) {
@@ -194,6 +196,13 @@ priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Access, Keys, Typing, Ca
                 }
                 show_shortcuts(settings)
             }
+            .ResetShortcuts => {
+                unbind_shortcut(shortcuts)
+                shortcuts = .Pending
+                reset_shortcuts()
+                show_shortcuts(settings)
+            }
+            .ResetStyle => reset_style()
             .Cancel | .Other => continue
         }
     }

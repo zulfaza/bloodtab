@@ -113,9 +113,8 @@ priv struct Style {
     icon: f64
 }
 
-priv fn register_defaults() needs { UI, Prefs, Access } {
-    let values = UI.create(Prefs.dictionary())
-    let numbers: Vec<(Setting, f64)> = [
+priv fn default_numbers() -> Vec<(Setting, f64)> {
+    [
         (Setting.PreviewWidth, 380.0)
         (Setting.PreviewHeight, 237.5)
         (Setting.LockAspectRatio, 1.0)
@@ -131,12 +130,22 @@ priv fn register_defaults() needs { UI, Prefs, Access } {
         (Setting.WindowTitle, 1.0)
         (Setting.IconSize, 32.0)
     ]
-    for entry in numbers {
+}
+
+priv fn register_defaults() needs { UI, Prefs, Access } {
+    let values = UI.create(Prefs.dictionary())
+    for entry in default_numbers() {
         Prefs.put(values, Prefs.boxed(Access.number_class(), entry.1), setting_key(entry.0))
     }
     let highlight = Prefs.archive(Prefs.archiver(), color(0.04, 0.49, 1.0), true, .None)
     Prefs.put(values, highlight, setting_key(.HighlightColor))
     Prefs.register(Prefs.shared(Prefs.class()), values)
+}
+
+priv fn reset_style() needs { UI, Prefs } {
+    let prefs = Prefs.shared(Prefs.class())
+    for entry in default_numbers() { Prefs.remove(prefs, setting_key(entry.0)) }
+    Prefs.remove(prefs, setting_key(.HighlightColor))
 }
 
 priv fn load_style() -> Style needs { UI, Prefs } {
