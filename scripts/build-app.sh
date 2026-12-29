@@ -8,7 +8,7 @@ if [ "$#" -eq 0 ]; then
         exit 1
     fi
 elif [ "$#" -eq 2 ] && [ "$1" = --release ] && printf '%s\n' "$2" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
-    identity=-
+    identity="BloodTab Release"
     version=${2#v}
 else
     echo "Usage: $0 [--release vMAJOR.MINOR.PATCH]" >&2
@@ -19,7 +19,7 @@ icons=build/BloodTab.iconset
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$icons"
 plutil -lint src/mac/Info.plist
 cp src/mac/Info.plist "$app/Contents/Info.plist"
-if [ "$identity" = - ]; then
+if [ -n "${version:-}" ]; then
     plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"
     plutil -replace CFBundleVersion -string "$version" "$app/Contents/Info.plist"
 fi
