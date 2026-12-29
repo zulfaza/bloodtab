@@ -4,6 +4,11 @@ namespace bloodtab
 priv struct Rect { x: f64, y: f64, width: f64, height: f64 }
 
 priv extern service UI {
+    @objc("mouseLocationOutsideOfEventStream")
+    fn pointer(window: Ref) -> Point
+    @objc("isHidden")
+    fn hidden(view: Ref) -> bool
+    fn contains(move point: Point, move rect: Rect) -> bool = "NSPointInRect"
     @objc("numberWithInt:")
     fn number(cls: Ref, n: i32) -> Ref
     fn pool() -> Ref = "objc_autoreleasePoolPush"
@@ -257,6 +262,14 @@ priv fn apply_style(mut panel: Panel, move next: Style) needs { UI } {
         UI.hide_view(tile.name, !style.name)
         UI.hide_view(tile.title, !style.title)
     }
+}
+
+priv fn hovered_tile(panel: Panel, point: Point) -> Option<u64> needs { UI, Capture } {
+    for i in 0..page_size(panel.style) {
+        let view = panel.tiles[i].view
+        if !UI.hidden(view) && UI.contains(point, Capture.frame(view)) { return .Some(i) }
+    }
+    .None
 }
 
 priv fn highlight(panel: Panel, selected: u64) needs { UI } {

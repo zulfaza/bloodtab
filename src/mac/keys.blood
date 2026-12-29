@@ -80,19 +80,29 @@ priv fn choose(panel: Panel, list: Vec<Choice>, start: Start) -> Option<u64> nee
         let started = std.perf.now_ns()
         let page = start_page(panel, list, selected)
         defer Capture.release(page.cache)
-        let visible = false
+        let pointer: Option<Point> = .None
         while is_held(start.held) {
             let pool = UI.pool()
             defer UI.drain(pool)
             update_page(mut page, panel, list)
             let elapsed = std.perf.now_ns() - started
-            if !visible && (page.state is .Done || elapsed >= 65000000) {
+            if pointer is .None && (page.state is .Done || elapsed >= 65000000) {
                 reveal(panel)
-                visible = true
+                pointer = .Some(UI.pointer(panel.window))
             }
             if !(page.state is .Done) && elapsed >= 1000000000 {
                 page.state = .Done
                 show_missing_icons(panel)
+            }
+            if pointer is .Some(previous) {
+                let current = UI.pointer(panel.window)
+                if current.x != previous.x || current.y != previous.y {
+                    pointer = .Some(current)
+                    if hovered_tile(panel, current) is .Some(i) && selected != page.first + i {
+                        selected = page.first + i
+                        highlight(panel, selected)
+                    }
+                }
             }
             match receive(.Seconds(0.005)) {
                 .Cancel => return .None
