@@ -46,16 +46,17 @@ The grid lists visible windows first, minimized and hidden windows next, and app
 
 ## Settings
 
-Click the drops icon in the menu bar to check the status, open **Settings…**, or quit BloodTab. BloodTab saves each change immediately.
+Open BloodTab from **Applications** to show Settings. You can also click the drops icon in the menu bar to check the status, open **Settings…**, or quit BloodTab. BloodTab saves each change immediately.
 
 | Section | Controls |
 | --- | --- |
-| General | Launch at login, updates, GitHub, feedback, quit |
+| General | Launch at login, menu bar icon, updates, GitHub, feedback, quit |
 | Shortcuts | Switch windows, switch in active app, previous item |
 | Filters | Hide apps, hide windows by title |
 | Appearance | Background, theme, preview size, grid, tiles, selection, tile labels |
 | Permissions | Switch windows, show previews and titles |
 
+- **Menu bar icon**: Turn on **Hide menu bar icon** in **General** to remove the icon. To open Settings without the icon, open BloodTab from **Applications**, Spotlight, or another launcher. Settings does not open when BloodTab launches at login or restarts after an update.
 - **Shortcuts**: Click a shortcut. Press Command, Option, or Control with one key (no Shift). Command-Tab replaces the macOS app switcher while BloodTab runs. Shortcuts do not work in password fields because macOS hides those keys.
 - **Filters**: Title filters match part of a title (case-insensitive) and require Screen & System Audio Recording permission. Hidden apps still appear when you use the active-app shortcut.
 - **Updates**: **Check for Updates** downloads and installs the newest [GitHub release](https://github.com/zulfaza/bloodtab/releases), then opens BloodTab again. It installs only an app with the same signing certificate, so it does not work in a copy that you build with a different certificate. BloodTab also checks once a day. By default, click **Update to Version** in the menu bar menu to install a new version. Turn on **Install updates automatically** in **General** to let BloodTab install new versions at the daily check and restart.

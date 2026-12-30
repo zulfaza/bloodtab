@@ -411,12 +411,15 @@ priv fn general_pane(app: Ref) -> (Ref, Ref, Ref) needs { UI, Form, Menu, Update
     UI.position(version, Rect { x: 104.0, y: sheet.y - 62.0, width: 200.0, height: 18.0 })
     Menu.title(action_button(sheet, input_action(app, 6), sheet.y - 55.0), text(c"Check for Updates"))
     sheet.y -= 92.0
-    card_body(mut sheet, 2)
+    card_body(mut sheet, 3)
     let login = switch_row(mut sheet, c"Launch at login")
     Menu.target(login, input_action(app, 5))
     Form.action(login, Menu.selector(c"invoke"))
+    toggle(mut sheet, .HideMenuBarIcon, c"Hide menu bar icon")
     toggle(mut sheet, .AutoInstallUpdates, c"Install updates automatically")
     UI.text(pane_note(sheet), text(c"BloodTab checks daily and restarts after it installs an update."))
+    sheet.y -= 20.0
+    UI.text(pane_note(sheet), text(c"To show Settings without the icon, open BloodTab again."))
     sheet.y -= 20.0
     let note = pane_note(sheet)
     sheet.y -= 24.0

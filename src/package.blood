@@ -4,6 +4,8 @@ Package {
     deps: [Dep { name: "objc", allow_ffi: true }]
     ffi: Ffi {
         symbols: [
+            "AEGetParamPtr"
+            "AEInstallEventHandler"
             "AXIsProcessTrusted"
             "AXUIElementCopyAttributeValue"
             "AXUIElementCreateApplication"
@@ -133,6 +135,7 @@ Package {
             "bezierPathWithRoundedRect:xRadius:yRadius:"
             "bind:toObject:withKeyPath:options:"
             "bloodtab_key_event"
+            "bloodtab_open_event"
             "bloodtab_settings_change"
             "boldSystemFontOfSize:"
             "boolForKey:"

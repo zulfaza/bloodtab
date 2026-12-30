@@ -1,0 +1,40 @@
+namespace bloodtab
+
+priv extern service Launching {
+    @c_symbol("bloodtab_open_event")
+    fn callback() -> std.ffi.CFn<fn(u64, u64, u64) -> i16>
+    fn install(class: u32, id: u32, callback: std.ffi.CFn<fn(u64, u64, u64) -> i16>, context: u64, system: bool) -> i16 = "AEInstallEventHandler"
+    fn parameter(event: u64, name: u32, wanted: u32, mut kind: u32, mut value: u32, capacity: i64, mut size: i64) -> i16 = "AEGetParamPtr"
+}
+
+@derive(Copy)
+priv enum Launch { Opened, Restarted }
+
+priv const CORE_EVENT: u32 = 0x61657674
+priv const OPEN_APP: u32 = 0x6f617070
+priv const REOPEN_APP: u32 = 0x72617070
+priv const LAUNCH_REASON: u32 = 0x70726474
+priv const ENUM_VALUE: u32 = 0x656e756d
+priv const LOGIN_ITEM: u32 = 0x6c676974
+
+priv fn watch_opening(launch: Launch) needs { Launching, Mac } {
+    let _ = Launching.install(CORE_EVENT, REOPEN_APP, Launching.callback(), 0, false)
+    if launch is .Opened && Mac.trusted() {
+        let _ = Launching.install(CORE_EVENT, OPEN_APP, Launching.callback(), 0, false)
+    }
+}
+
+priv fn is_login_launch(event: u64) -> bool needs { Launching } {
+    let kind: u32 = 0
+    let reason: u32 = 0
+    let size: i64 = 0
+    Launching.parameter(event, LAUNCH_REASON, ENUM_VALUE, mut kind, mut reason, 4, mut size) == 0 && reason == LOGIN_ITEM
+}
+
+@c_fn("bloodtab_open_event")
+priv fn open_event(event: u64, _reply: u64, _context: u64) -> i16 needs { Launching, Keys, Menu, UI } {
+    let pool = UI.pool()
+    defer UI.drain(pool)
+    if !is_login_launch(event) { Keys.post(UI.shared(UI.application()), input_event(0), false) }
+    0
+}
