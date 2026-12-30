@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 if [ "$#" -eq 0 ]; then
     identity=$(git config --local --get bloodtab.signingIdentity || true)
     if ! printf '%s\n' "$identity" | grep -Eq '^[[:xdigit:]]{40}$'; then
-        echo "Set bloodtab.signingIdentity to your personal certificate fingerprint. See README.md." >&2
+        echo "Set bloodtab.signingIdentity to your personal certificate fingerprint. See CONTRIBUTING.md." >&2
         exit 1
     fi
 elif [ "$#" -eq 2 ] && [ "$1" = --release ] && printf '%s\n' "$2" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
