@@ -180,6 +180,7 @@ Package {
             "frame"
             "frontmostApplication"
             "getShareableContentExcludingDesktopWindows:onScreenWindowsOnly:completionHandler:"
+            "getpid"
             "hasPrefix:"
             "icon"
             "iconForFile:"

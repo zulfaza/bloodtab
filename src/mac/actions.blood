@@ -72,7 +72,7 @@ priv fn perform(action: Action, choice: Choice) -> bool needs { Apps, Mac, Acces
     if action is .Quit { return quit_app(app) }
     let .Some(window) = choice_window(choice) else { return false }
     if action is .Close { return close_window(window) }
-    if !(choice is .Visible(_)) { return false }
+    if !(choice is .Visible(_)) || window.pid == Mac.own_pid() { return false }
     if action is .Minimize { minimize_window(window) } else { hide_app(window.pid) }
 }
 

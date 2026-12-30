@@ -5,6 +5,7 @@ priv struct Ref { priv raw: u64 }
 
 priv extern service Mac {
     fn pause(us: u32) -> i32 = "usleep"
+    fn own_pid() -> i32 = "getpid"
     @objc_class("NSRunningApplication")
     fn running_app() -> Ref
     @objc("runningApplicationWithProcessIdentifier:")
@@ -168,7 +169,7 @@ priv fn snapshot() -> Vec<Window> needs { Mac, UI } {
         let .Some(id) = integer(dict, number) else { continue }
         if pid <= 0 || id <= 0 { continue }
         let .Some(app) = Mac.process(Mac.running_app(), pid) else { continue }
-        if Mac.policy(app) != 0 { continue }
+        if Mac.policy(app) != 0 && pid != Mac.own_pid() { continue }
         let caption: Option<Ref> = if Mac.value(dict, title) is .Some(value) && UI.length(value) > 0 {
             .Some(UI.copy_string(UI.string_class(), value))
         } else {
