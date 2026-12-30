@@ -117,18 +117,20 @@ priv fn read_release(task: Ref) -> Release needs { UI, Updates } {
     if is_newer(version) { .Newer(version) } else { .Current }
 }
 
-priv fn finish_daily_check(item: Ref, task: Ref) -> Update needs { UI, Form, Menu, Prefs, Access, Capture, Updates } {
-    if Updates.state(task) != 3 { return .DailyCheck(task) }
-    defer Capture.release(task)
-    record_release(item, read_release(task))
-    .Idle
-}
-
-priv fn finish_check(settings: SettingsWindow, item: Ref, task: Ref) -> Update needs { UI, Form, Menu, Prefs, Access, Mac, Capture, Updates, Install, Picker, Keys, objc.BlockSys } {
-    if Updates.state(task) != 3 { return .Checking(task) }
+priv fn continue_update(settings: SettingsWindow, item: Ref, update: Update) -> Update needs { UI, Form, Menu, Prefs, Access, Mac, Capture, Updates, Install, Picker, Keys, objc.BlockSys } {
+    let task = match update {
+        .DailyCheck(task) | .Checking(task) => task
+        .Installing(result) => return finish_install(settings, result)
+        .Idle | .Restarting => return update
+    }
+    if Updates.state(task) != 3 { return update }
     defer Capture.release(task)
     let release = read_release(task)
     record_release(item, release)
+    if update is .DailyCheck(_) {
+        if !Prefs.enabled(Prefs.shared(Prefs.class()), setting_key(.AutoInstallUpdates)) { return .Idle }
+        let .Newer(_) = release else { return .Idle }
+    }
     match release {
         .Current => UI.text(settings.general_note, text(c"BloodTab is up to date."))
         .Missing => UI.text(settings.general_note, text(c"There are no releases yet."))
@@ -152,14 +154,4 @@ priv fn finish_install(settings: SettingsWindow, result: Ref) -> Update needs { 
     if open_after_exit() { return .Restarting }
     UI.text(settings.general_note, text(c"The update is installed. Quit BloodTab and open it again."))
     .Idle
-}
-
-priv fn continue_update(settings: SettingsWindow, item: Ref, update: Update) -> Update needs { UI, Form, Menu, Prefs, Access, Mac, Capture, Updates, Install, Picker, Keys, objc.BlockSys } {
-    match update {
-        .DailyCheck(task) => finish_daily_check(item, task)
-        .Checking(task) => finish_check(settings, item, task)
-        .Installing(result) => finish_install(settings, result)
-        .Idle => .Idle
-        .Restarting => .Restarting
-    }
 }

@@ -384,7 +384,19 @@ priv fn pane_note(sheet: Sheet) -> Ref needs { UI, Form } {
     note
 }
 
-priv fn general_pane(app: Ref) -> (Ref, Ref, Ref) needs { UI, Form, Menu, Updates } {
+priv fn github_action(address: std.ffi.CStr) -> Ref needs { UI, Menu } {
+    let workspace = Menu.workspace(Menu.workspace_class())
+    let open = Menu.selector(c"openURL:")
+    let call = Menu.invocation(Menu.invocation_class(), Menu.signature(workspace, open))
+    Menu.target(call, workspace)
+    Menu.set_selector(call, open)
+    let url = Menu.url(Menu.url_class(), text(address)).raw
+    Menu.argument(call, mut url, 2)
+    Menu.retain_arguments(call)
+    call
+}
+
+priv fn general_pane(app: Ref) -> (Ref, Ref, Ref) needs { UI, Form, Menu, Updates, Prefs } {
     let sheet = new_sheet(540.0)
     let icon = UI.create(UI.image_view())
     UI.image(icon, .Some(Form.app_icon(app)))
@@ -403,11 +415,25 @@ priv fn general_pane(app: Ref) -> (Ref, Ref, Ref) needs { UI, Form, Menu, Update
     let login = switch_row(mut sheet, c"Launch at login")
     Menu.target(login, input_action(app, 5))
     Form.action(login, Menu.selector(c"invoke"))
+    toggle(mut sheet, .AutoInstallUpdates, c"Install updates automatically")
+    UI.text(pane_note(sheet), text(c"BloodTab checks daily and restarts after it installs an update."))
+    sheet.y -= 20.0
+    let note = pane_note(sheet)
+    sheet.y -= 24.0
+    card(mut sheet, Card { title: c"GitHub", rows: 2 })
+    row(mut sheet, c"BloodTab source code")
+    let repo = github_action(c"https://github.com/zulfaza/bloodtab")
+    Menu.title(action_button(sheet, repo, sheet.y + 4.0), text(c"View Repository"))
+    row(mut sheet, c"Feedback or bug report")
+    let issue = github_action(c"https://github.com/zulfaza/bloodtab/issues/new")
+    Menu.title(action_button(sheet, issue, sheet.y + 4.0), text(c"New Issue…"))
+    sheet.y -= 20.0
+    card_body(mut sheet, 1)
     row(mut sheet, c"Stop switching windows")
     let quit = action_button(sheet, app, sheet.y + 4.0)
     Form.action(quit, Menu.selector(c"terminate:"))
     Menu.title(quit, text(c"Quit BloodTab"))
-    (sheet.root, login, pane_note(sheet))
+    (sheet.root, login, note)
 }
 
 priv fn shortcut_pane(app: Ref) -> (Ref, KeyButton, KeyButton, KeyButton, Ref) needs { UI, Form, Menu, Caps } {
