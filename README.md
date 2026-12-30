@@ -53,7 +53,7 @@ Click the drops icon in the menu bar to check the status, open **Settings…**, 
 
 ## Build
 
-Install [Blood 0.0.26 for macOS arm64](https://github.com/anomalyco/blood/releases/tag/v0.0.26) and the Xcode command line tools. Put `blood` on your `PATH`.
+Install [Blood 0.0.27 for macOS arm64](https://github.com/anomalyco/blood/releases/tag/v0.0.27) and the Xcode command line tools. Put `blood` on your `PATH`.
 
 Configure your personal Apple Development certificate once per checkout:
 
