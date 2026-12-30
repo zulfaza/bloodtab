@@ -41,7 +41,7 @@ Click the drops icon in the menu bar to check the status, open **Settings…**, 
 
 | Section | Controls |
 | --- | --- |
-| General | Launch at login, check for updates, quit |
+| General | Launch at login, updates, GitHub, feedback, quit |
 | Shortcuts | Switch windows, switch in active app, previous item |
 | Filters | Hide apps, hide windows by title |
 | Appearance | Background, theme, preview size, grid, tiles, selection, tile labels |
@@ -49,7 +49,8 @@ Click the drops icon in the menu bar to check the status, open **Settings…**, 
 
 - **Shortcuts**: Click a shortcut. Press Command, Option, or Control with one key (no Shift). Command-Tab replaces the macOS app switcher while BloodTab runs. Shortcuts do not work in password fields because macOS hides those keys.
 - **Filters**: Title filters match part of a title (case-insensitive) and require Screen & System Audio Recording permission. Hidden apps still appear when you use the active-app shortcut.
-- **Updates**: **Check for Updates** downloads and installs the newest [GitHub release](https://github.com/zulfaza/bloodtab/releases), then opens BloodTab again. It installs only an app with the same signing certificate, so it does not work in a copy that you build with a different certificate. BloodTab also checks once a day. If there is a new version, the menu bar menu shows **Update to Version** with its number. Click it to install. BloodTab does not install without a click.
+- **Updates**: **Check for Updates** downloads and installs the newest [GitHub release](https://github.com/zulfaza/bloodtab/releases), then opens BloodTab again. It installs only an app with the same signing certificate, so it does not work in a copy that you build with a different certificate. BloodTab also checks once a day. By default, click **Update to Version** in the menu bar menu to install a new version. Turn on **Install updates automatically** in **General** to let BloodTab install new versions at the daily check and restart.
+- **GitHub**: In **General**, click **View Repository** to see the source code. Click **New Issue…** to give feedback or report a bug on GitHub.
 
 ## Build
 
