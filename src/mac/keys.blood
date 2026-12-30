@@ -241,10 +241,11 @@ priv fn start_tap(status: Ref, keymap: u64) -> Tap needs { Menu, Mac, UI, Prefs,
     .Open
 }
 
-priv fn run() -> u8 needs { Menu, Mac, UI, Prefs, Form, Matching, Login, Updates, Install, Access, Apps, Keys, Tapping, Typing, Watching, Caps, Picker, Capture, objc.BlockSys, std.sys.Stdio } {
+priv fn run(launch: Launch) -> u8 needs { Launching, Menu, Mac, UI, Prefs, Form, Matching, Login, Updates, Install, Access, Apps, Keys, Tapping, Typing, Watching, Caps, Picker, Capture, objc.BlockSys, std.sys.Stdio } {
     let app = UI.shared(UI.application())
     let _ = UI.policy(app, 1)
     UI.launch(app)
+    watch_opening(launch)
     register_defaults()
     let settings = make_settings(app)
     let menu = status_menu(app)

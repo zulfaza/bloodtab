@@ -125,7 +125,7 @@ priv fn start_install(version: Ref) -> Ref needs { Install, UI, Form, Menu, Mac,
 
 priv fn open_after_exit() -> bool needs { Install, UI, Form, Menu, Mac, Updates, Picker, Capture } {
     let .Some(target) = Mac.bundle(Updates.main_bundle(Updates.bundle_class())) else { return false }
-    let script = text(c"while kill -0 $$PPID 2>/dev/null; do sleep 0.1; done; exec /usr/bin/open \"$$0\"")
+    let script = text(c"while kill -0 $$PPID 2>/dev/null; do sleep 0.1; done; exec /usr/bin/open \"$$0\" --args --restarted")
     let .Some(task) = start_tool(c"/bin/sh", [text(c"-c"), script, Picker.path(target)]) else { return false }
     Capture.release(task)
     true

@@ -74,6 +74,7 @@ priv enum Setting {
     AutoInstallUpdates
     NextUpdateCheck
     NewVersion
+    HideMenuBarIcon
 }
 
 priv fn setting_key(setting: Setting) -> Ref needs { UI } {
@@ -107,6 +108,7 @@ priv fn setting_key(setting: Setting) -> Ref needs { UI } {
         .AutoInstallUpdates => c"autoInstallUpdates"
         .NextUpdateCheck => c"nextUpdateCheck"
         .NewVersion => c"newVersion"
+        .HideMenuBarIcon => c"hideMenuBarIcon"
     })
 }
 

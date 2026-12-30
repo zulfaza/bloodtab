@@ -25,11 +25,12 @@ priv fn switch_once(list: Vec<Window>) -> u8 needs { Mac, UI, Access, std.sys.St
 }
 
 pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
-    provide { Mac, Access, UI, Prefs, Form, Matching, Login, Updates, Install, Apps, Keys, Tapping, Typing, Watching, Caps, Picker, Menu, Capture, objc.BlockSys } {
+    provide { Launching, Mac, Access, UI, Prefs, Form, Matching, Login, Updates, Install, Apps, Keys, Tapping, Typing, Watching, Caps, Picker, Menu, Capture, objc.BlockSys } {
         let pool = UI.pool()
         defer UI.drain(pool)
         let args = std.os.args()
-        if args.len() == 0 {
+        let restarted = args.len() == 1 && args[0] == "--restarted"
+        if args.len() == 0 || restarted {
             let home = std.os.env("HOME") ?? ""
             if home == "" {
                 std.sys.Stdio.eprintln("Cannot find the home directory.")
@@ -50,7 +51,7 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
                     }
                 }
                 defer std.os.close_quiet(move lock)
-                return run()
+                return run(if restarted { .Restarted } else { .Opened })
             }
         }
         if args.len() == 1 && args[0] == "--next" { return switch_once(snapshot()) }

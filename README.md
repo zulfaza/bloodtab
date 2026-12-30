@@ -23,7 +23,7 @@ Without Screen & System Audio Recording access, the grid shows app icons. Keep o
 - Hold Command and press Tab to show the grid. Press Tab again to move forward. Release Command to switch to the selected window.
 - Press Command-\` to switch windows of the active app.
 
-To change shortcuts, filters, and appearance, click the drops icon in the menu bar and open **Settings…**. See [all shortcuts and settings](CONTRIBUTING.md#shortcuts).
+To change shortcuts, filters, and appearance, open BloodTab again, or click the drops icon in the menu bar and open **Settings…**. To remove the icon, turn on **Hide menu bar icon** in **General**. See [all shortcuts and settings](CONTRIBUTING.md#shortcuts).
 
 ## Benchmarks
 

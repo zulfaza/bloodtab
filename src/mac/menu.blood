@@ -93,7 +93,7 @@ priv fn input_action(app: Ref, code: i64) -> Ref needs { Menu } {
 @derive(Copy)
 priv struct StatusMenu { status: Ref, update: Ref }
 
-priv fn status_menu(app: Ref) -> StatusMenu needs { Menu, UI } {
+priv fn status_menu(app: Ref) -> StatusMenu needs { Menu, UI, Form, Prefs } {
     let item = Menu.item(Menu.bar(Menu.bar_class()), -1.0)
     let button = Menu.button(item)
     match Menu.image(Menu.image_class(), text(c"MenuBarIconTemplate")) {
@@ -112,6 +112,7 @@ priv fn status_menu(app: Ref) -> StatusMenu needs { Menu, UI } {
     let quit = Menu.add(menu, text(c"Quit BloodTab"), .Some(Menu.selector(c"terminate:")), text(c"q"))
     Menu.target(quit, app)
     Menu.attach(item, menu)
+    bind_setting(item, Binding { property: c"visible", setting: .HideMenuBarIcon, transformer: .Some(text(c"NSNegateBoolean")) })
     StatusMenu { status, update }
 }
 
