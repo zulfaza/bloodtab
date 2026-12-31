@@ -68,6 +68,10 @@ priv extern service Menu {
     fn separator(cls: Ref) -> Ref
     @objc("addItem:")
     fn append(menu: Ref, item: Ref)
+    @objc("setSubmenu:")
+    fn submenu(item: Ref, menu: Ref)
+    @objc("setMainMenu:")
+    fn main_menu(app: Ref, menu: Ref)
 }
 
 @repr(C) @derive(Copy)
@@ -88,6 +92,35 @@ priv fn input_action(app: Ref, code: i64) -> Ref needs { Menu } {
     Menu.argument(call, mut at_start, 3)
     Menu.retain_arguments(call)
     call
+}
+
+priv fn add_submenu(main: Ref, name: std.ffi.CStr) -> Ref needs { Menu, UI } {
+    let menu = UI.create(Menu.menu_class())
+    Menu.submenu(Menu.add(main, text(name), .None, text(c"")), menu)
+    menu
+}
+
+@derive(Copy)
+priv struct Command { name: std.ffi.CStr, action: std.ffi.CStr, key: std.ffi.CStr }
+
+priv fn add_command(menu: Ref, command: Command) needs { Menu, UI } {
+    let _ = Menu.add(menu, text(command.name), .Some(Menu.selector(command.action)), text(command.key))
+}
+
+priv fn add_main_menu(app: Ref) needs { Menu, UI } {
+    let main = UI.create(Menu.menu_class())
+    let general = add_submenu(main, c"BloodTab")
+    add_command(general, Command { name: c"Quit BloodTab", action: c"terminate:", key: c"q" })
+    let edit = add_submenu(main, c"Edit")
+    add_command(edit, Command { name: c"Undo", action: c"undo:", key: c"z" })
+    add_command(edit, Command { name: c"Redo", action: c"redo:", key: c"Z" })
+    add_command(edit, Command { name: c"Cut", action: c"cut:", key: c"x" })
+    add_command(edit, Command { name: c"Copy", action: c"copy:", key: c"c" })
+    add_command(edit, Command { name: c"Paste", action: c"paste:", key: c"v" })
+    add_command(edit, Command { name: c"Select All", action: c"selectAll:", key: c"a" })
+    let window = add_submenu(main, c"Window")
+    add_command(window, Command { name: c"Close Window", action: c"performClose:", key: c"w" })
+    Menu.main_menu(app, main)
 }
 
 @derive(Copy)
