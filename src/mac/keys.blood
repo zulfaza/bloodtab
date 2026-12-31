@@ -232,13 +232,43 @@ priv fn start_tap(keymap: u64) -> Tap needs { Menu, Mac, UI, Prefs, Form, Keys, 
     .Open
 }
 
+priv fn use_settings(settings: SettingsWindow, keymap: u64, input: Input) needs { UI, Form, Prefs, Access, Matching, Login, Menu, Mac, Keys, Apps, Typing, Updates, Caps, Picker, TitleField, objc.BlockSys } {
+    match input {
+        .Settings => {
+            show_login(settings)
+            open_settings(settings.window)
+        }
+        .Record(recorder) => {
+            store_keymap(keymap, .Record)
+            match recorder {
+                .Shortcut(scope) => record_shortcut(settings, scope)
+                .Back => record_back(settings)
+            }
+            store_keymap(keymap, .Switch(load_shortcuts()))
+            show_shortcuts(settings)
+        }
+        .ResetShortcuts => {
+            reset_shortcuts()
+            store_keymap(keymap, .Switch(load_shortcuts()))
+            show_shortcuts(settings)
+        }
+        .ChangeLogin => change_login(settings)
+        .PickApps => pick_apps(settings)
+        .RemoveApp => remove_entry(settings.hidden_apps)
+        .AppsPicked => show_entries(settings.hidden_apps)
+        .AddTitle => add_title(settings)
+        .RemoveTitle => remove_entry(settings.hidden_titles.entries)
+        _ => return
+    }
+}
+
 priv fn run(launch: Launch) -> u8 needs { Launching, Menu, Mac, UI, Prefs, Form, Matching, Login, Updates, Install, Access, Apps, Keys, Tapping, Typing, Watching, Caps, Picker, TitleField, Capture, objc.BlockSys, std.sys.Stdio } {
     let app = UI.shared(UI.application())
     let _ = UI.policy(app, 1)
     UI.launch(app)
     watch_opening(launch)
     register_defaults()
-    let settings = make_settings(app)
+    let settings: Option<SettingsWindow> = .None
     add_main_menu(app)
     let update_item = status_menu(app)
     show_new_version(update_item)
@@ -254,7 +284,7 @@ priv fn run(launch: Launch) -> u8 needs { Launching, Menu, Mac, UI, Prefs, Form,
         update = continue_update(settings, update_item, update)
         if update is .Restarting { return 0 }
         if update is .Idle && time_to_check() <= 0.0 { update = .DailyCheck(start_check()) }
-        let watches_permissions = tap is .Closed || Watching.is_visible(settings.window)
+        let watches_permissions = tap is .Closed || watches_settings(settings)
         let wait: Wait = match update {
             .DailyCheck(_) | .Checking(_) => .Seconds(0.25)
             _ if watches_permissions => .Seconds(1.0)
@@ -262,41 +292,23 @@ priv fn run(launch: Launch) -> u8 needs { Launching, Menu, Mac, UI, Prefs, Form,
             .Installing(_) | .Restarting => .Forever
         }
         let input = receive(wait)
-        if Watching.is_visible(settings.window) {
-            show_permissions(settings.permissions)
+        if settings is .Some(ready) && Watching.is_visible(ready.window) {
+            show_permissions(ready.permissions)
         }
+        if settings is .None && (input is .Settings || input is .CheckUpdates) { settings = .Some(make_settings(app)) }
         match input {
             .Forward | .Backward | .AppForward | .AppBackward => cycle(mut panel, keymap, input)
-            .Settings => {
-                show_login(settings)
-                open_settings(settings.window)
-            }
-            .Record(recorder) => {
-                store_keymap(keymap, .Record)
-                match recorder {
-                    .Shortcut(scope) => record_shortcut(settings, scope)
-                    .Back => record_back(settings)
+            .CheckUpdates => {
+                if settings is .Some(ready) {
+                    update = request_update(ready, update)
+                    let _ = Form.select(ready.panes, 0)
+                    open_settings(ready.window)
                 }
-                store_keymap(keymap, .Switch(load_shortcuts()))
-                show_shortcuts(settings)
             }
-            .ResetShortcuts => {
-                reset_shortcuts()
-                store_keymap(keymap, .Switch(load_shortcuts()))
-                show_shortcuts(settings)
+            .Settings | .Record(_) | .ResetShortcuts | .ChangeLogin | .PickApps | .RemoveApp | .AppsPicked | .AddTitle | .RemoveTitle => {
+                if settings is .Some(ready) { use_settings(ready, keymap, input) }
             }
             .ResetStyle => reset_style()
-            .ChangeLogin => change_login(settings)
-            .CheckUpdates => {
-                update = request_update(settings, update)
-                let _ = Form.select(settings.panes, 0)
-                open_settings(settings.window)
-            }
-            .PickApps => pick_apps(settings)
-            .RemoveApp => remove_entry(settings.hidden_apps)
-            .AppsPicked => show_entries(settings.hidden_apps)
-            .AddTitle => add_title(settings)
-            .RemoveTitle => remove_entry(settings.hidden_titles.entries)
             .ChangePermission(permission) => change_permission(permission)
             .TapClosed => tap = .Closed
             .Up | .Down | .Select | .Letter(_) | .Click | .Cancel | .Release | .Other => continue

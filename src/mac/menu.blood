@@ -44,6 +44,8 @@ priv extern service Menu {
     fn set_selector(call: Ref, selector: Ref)
     @objc("setArgument:atIndex:")
     fn argument(call: Ref, mut value: u64, index: i64)
+    @objc("retain")
+    fn retain(obj: Ref) -> Ref
     @objc("retainArguments")
     fn retain_arguments(call: Ref)
     @objc_class("NSEvent")
@@ -91,7 +93,7 @@ priv fn input_action(app: Ref, code: i64) -> Ref needs { Menu } {
     let at_start: u64 = 0
     Menu.argument(call, mut at_start, 3)
     Menu.retain_arguments(call)
-    call
+    Menu.retain(call)
 }
 
 priv fn add_submenu(main: Ref, name: std.ffi.CStr) -> Ref needs { Menu, UI } {
