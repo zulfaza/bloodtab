@@ -64,7 +64,7 @@ pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } {
                 let _ = snapshot()
             }
             let mean = (std.perf.now_ns() - start) / 100000
-            std.sys.Stdio.eprintln("Windows: ${list.len()}, mean scan: $mean us, Accessibility: ${Mac.trusted()}, screen capture: ${Capture.allowed()}")
+            std.sys.Stdio.eprintln("Windows: ${list.len()}, mean scan: $mean us, Accessibility: ${controls_all_apps()}, screen capture: ${Capture.allowed()}")
             return 0
         }
         std.sys.Stdio.eprintln("Usage: bloodtab [--check | --next]")

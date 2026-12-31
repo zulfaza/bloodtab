@@ -226,7 +226,7 @@ priv fn cycle(mut panel: Panel, keymap: u64, initial: Input) needs { Menu, Mac, 
 }
 
 priv fn start_tap(keymap: u64) -> Tap needs { Menu, Mac, UI, Prefs, Form, Keys, Tapping, Capture, objc.BlockSys, std.sys.Stdio } {
-    if !Mac.trusted() || !open_tap(keymap) { return .Closed }
+    if !controls_all_apps() || !open_tap(keymap) { return .Closed }
     store_keymap(keymap, .Switch(load_shortcuts()))
     std.sys.Stdio.eprintln("BloodTab is ready. Press Control-C here to stop.")
     .Open

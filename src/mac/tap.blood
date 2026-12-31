@@ -135,7 +135,7 @@ priv fn open_tap(keymap: u64) -> bool needs { Tapping, Keys, Menu, Mac, UI, Capt
         defer UI.drain(pool)
         let source = Tapping.source(0, port, 0)
         Tapping.add(Tapping.current(), source, text(c"kCFRunLoopDefaultMode"))
-        while Mac.trusted() {
+        while controls_all_apps() {
             Tapping.enable(port, true)
             Tapping.run()
         }
