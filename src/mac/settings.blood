@@ -183,7 +183,8 @@ priv struct SettingsWindow {
     app_recorder: KeyButton
     back_recorder: KeyButton
     note: Ref
-    hidden_apps: AppList
+    hidden_apps: EntryList
+    hidden_titles: TitleList
     permissions: PermissionRows
 }
 
@@ -513,7 +514,7 @@ priv fn sidebar(list: Ref) -> Ref needs { UI, Form } {
     scroll
 }
 
-priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Access, Matching, Menu, Capture, Typing, Updates, Mac, Tapping, Watching, Caps, Picker } {
+priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Access, Matching, Menu, Capture, Typing, Updates, Mac, Tapping, Watching, Caps, Picker, TitleField } {
     let window = UI.create(Form.window_class())
     UI.style(window, 32771)
     Form.release_on_close(window, false)
@@ -549,7 +550,7 @@ priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Acces
     UI.add(root, tabs)
     let (general, login, general_note) = general_pane(app)
     let (shortcuts, recorder, app_recorder, back_recorder, note) = shortcut_pane(app)
-    let (filters, hidden_apps) = filter_pane(app)
+    let (filters, hidden_apps, hidden_titles) = filter_pane(app)
     let (permission_view, permissions) = permission_pane(app)
     let views = [general, shortcuts, filters, appearance_pane(app, window), permission_view]
     for view in views {
@@ -559,9 +560,10 @@ priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Acces
     }
     Form.bind(tabs, text(c"selectedIndex"), list, text(c"selectionIndex"), .None)
     Form.center(window)
-    let settings = SettingsWindow { window, panes: list, login, general_note, recorder, app_recorder, back_recorder, note, hidden_apps, permissions }
+    let settings = SettingsWindow { window, panes: list, login, general_note, recorder, app_recorder, back_recorder, note, hidden_apps, hidden_titles, permissions }
     show_shortcuts(settings)
-    show_apps(settings.hidden_apps)
+    show_entries(settings.hidden_apps)
+    show_entries(settings.hidden_titles.entries)
     show_permissions(settings.permissions)
     settings
 }

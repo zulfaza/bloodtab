@@ -55,10 +55,12 @@ priv extern service Picker {
     fn enable(control: Ref, enabled: bool)
     @objc("setImageScaling:")
     fn cell_scaling(cell: Ref, mode: u64)
+    @objc("dataCell")
+    fn column_cell(column: Ref) -> Ref
 }
 
 @derive(Copy)
-priv struct AppList { list: Ref, empty: Ref, remove: Ref }
+priv struct EntryList { setting: Setting, list: Ref, table: Ref, empty: Ref, remove: Ref }
 
 priv fn app_name(path: Ref) -> Ref needs { UI, Updates, Picker } {
     let name = Picker.display_name(Picker.files(Picker.files_class()), path)
@@ -79,25 +81,25 @@ priv fn app_entry(identifier: Ref) -> Ref needs { UI, Prefs, Menu, Updates, Pick
     entry
 }
 
-priv fn show_apps(target: AppList) needs { UI, Form, Prefs, Matching, Mac, Menu, Updates, Picker } {
+priv fn show_entries(target: EntryList) needs { UI, Form, Prefs, Matching, Mac, Menu, Updates, Picker } {
     let entries = UI.create(Form.array_class())
     defer Mac.release(entries)
-    let identifiers = load_entries(.HiddenApps)
-    for identifier in identifiers {
-        let entry = app_entry(identifier)
+    let values = load_entries(target.setting)
+    for value in values {
+        let entry = if target.setting is .HiddenApps { app_entry(value) } else { title_entry(value) }
         Form.push(entries, entry)
         Mac.release(entry)
     }
     Form.fill_list(target.list, entries)
-    UI.hide_view(target.empty, identifiers.len() > 0)
-    Picker.enable(target.remove, identifiers.len() > 0)
+    UI.hide_view(target.empty, values.len() > 0)
+    Picker.enable(target.remove, values.len() > 0)
 }
 
-priv fn save_apps(identifiers: Vec<Ref>) needs { UI, Form, Prefs, Mac } {
+priv fn save_entries(setting: Setting, values: Vec<Ref>) needs { UI, Form, Prefs, Mac } {
     let stored = UI.create(Form.array_class())
     defer Mac.release(stored)
-    for identifier in identifiers { Form.push(stored, identifier) }
-    Prefs.put(Prefs.shared(Prefs.class()), stored, setting_key(.HiddenApps))
+    for value in values { Form.push(stored, value) }
+    Prefs.put(Prefs.shared(Prefs.class()), stored, setting_key(setting))
 }
 
 priv fn save_picked(urls: Ref) needs { UI, Form, Prefs, Matching, Mac, Apps, Updates, Picker } {
@@ -107,7 +109,7 @@ priv fn save_picked(urls: Ref) needs { UI, Form, Prefs, Matching, Mac, Apps, Upd
         let .Some(identifier) = Apps.identifier(bundle) else { continue }
         if !contains_text(identifiers, identifier) { identifiers.push(identifier) }
     }
-    save_apps(identifiers)
+    save_entries(.HiddenApps, identifiers)
 }
 
 priv fn pick_apps(settings: SettingsWindow) needs { UI, Form, Prefs, Matching, Mac, Menu, Keys, Apps, Updates, Picker, objc.BlockSys } {
@@ -129,13 +131,13 @@ priv fn pick_apps(settings: SettingsWindow) needs { UI, Form, Prefs, Matching, M
     objc.once_block_release(move block)
 }
 
-priv fn remove_app(settings: SettingsWindow) needs { UI, Form, Prefs, Matching, Mac, Menu, Updates, Picker } {
-    let identifiers = load_entries(.HiddenApps)
-    let index = Picker.selected(settings.hidden_apps.list)
-    if index >= identifiers.len() { return }
-    let _ = identifiers.try_remove(index)
-    save_apps(identifiers)
-    show_apps(settings.hidden_apps)
+priv fn remove_entry(target: EntryList) needs { UI, Form, Prefs, Matching, Mac, Menu, Updates, Picker } {
+    let values = load_entries(target.setting)
+    let index = Picker.selected(target.list)
+    if index >= values.len() { return }
+    let _ = values.try_remove(index)
+    save_entries(target.setting, values)
+    show_entries(target)
 }
 
 priv fn small_button(sheet: Sheet, action: Ref, at: Point) -> Ref needs { UI, Form, Menu } {
@@ -144,9 +146,7 @@ priv fn small_button(sheet: Sheet, action: Ref, at: Point) -> Ref needs { UI, Fo
     button
 }
 
-priv fn app_card(mut sheet: Sheet, app: Ref) -> AppList needs { UI, Form, Prefs, Menu, Picker } {
-    card(mut sheet, Card { title: c"Hide apps", rows: 6 })
-    let list = UI.create(Form.list_class())
+priv fn entry_table(list: Ref, name: std.ffi.CStr) -> Ref needs { UI, Form } {
     Form.keep_selection(list, true)
     let table = UI.create(Form.table_class())
     Form.table_style(table, 1)
@@ -155,8 +155,12 @@ priv fn app_card(mut sheet: Sheet, app: Ref) -> AppList needs { UI, Form, Prefs,
     Form.cell_spacing(table, Size { width: 8.0, height: 16.0 })
     Form.focus_ring(table, 1)
     UI.background(table, UI.clear(UI.color()))
-    Form.describe(table, text(c"Hidden apps"))
+    Form.describe(table, text(name))
     Form.bind(table, text(c"content"), list, text(c"arrangedObjects"), .None)
+    table
+}
+
+priv fn icon_column(table: Ref, list: Ref) needs { UI, Form, Picker } {
     let icons = UI.create(Form.column_class())
     let icon = UI.create(Form.image_cell())
     Picker.cell_scaling(icon, 3)
@@ -165,34 +169,51 @@ priv fn app_card(mut sheet: Sheet, app: Ref) -> AppList needs { UI, Form, Prefs,
     Form.editable(icons, false)
     Form.add_column(table, icons)
     Form.bind(icons, text(c"value"), list, text(c"arrangedObjects.icon"), .None)
+}
+
+priv fn name_column(table: Ref, list: Ref, width: f64) needs { UI, Form, Picker } {
     let names = UI.create(Form.column_class())
+    UI.truncate(Picker.column_cell(names), 5)
     Form.editable(names, false)
-    Form.column_width(names, 370.0)
+    Form.column_width(names, width)
     Form.add_column(table, names)
     Form.bind(names, text(c"value"), list, text(c"arrangedObjects.name"), .None)
     Form.bind(table, text(c"selectionIndexes"), list, text(c"selectionIndexes"), .None)
+}
+
+priv fn entry_area(mut sheet: Sheet, table: Ref, height: f64, message: std.ffi.CStr) -> Ref needs { UI, Form, Picker } {
     let scroll = UI.create(Form.scroll_class())
     Form.draws_background(scroll, false)
     Form.vertical_scroller(scroll, true)
     Picker.hide_scroller(scroll, true)
-    UI.position(scroll, Rect { x: 24.0, y: sheet.y - 186.0, width: 452.0, height: 182.0 })
+    UI.position(scroll, Rect { x: 24.0, y: sheet.y - height - 4.0, width: 452.0, height })
     Form.document(scroll, table)
     UI.add(sheet.root, scroll)
     let empty = label(sheet.root, UI.regular(UI.font(), 13.0), Form.secondary(UI.color()))
-    UI.text(empty, text(c"Click + to select the apps to hide."))
+    UI.text(empty, text(message))
     Form.align(empty, 1)
-    UI.position(empty, Rect { x: 32.0, y: sheet.y - 104.0, width: 436.0, height: 18.0 })
+    UI.position(empty, Rect { x: 32.0, y: sheet.y - height / 2.0 - 13.0, width: 436.0, height: 18.0 })
     let line = UI.create(Form.box_class())
     Form.box_type(line, 2)
-    UI.position(line, Rect { x: 20.0, y: sheet.y - 190.5, width: 460.0, height: 1.0 })
+    UI.position(line, Rect { x: 20.0, y: sheet.y - height - 8.5, width: 460.0, height: 1.0 })
     UI.add(sheet.root, line)
-    let add = small_button(sheet, input_action(app, 17), Point { x: 28.0, y: sheet.y - 223.0 })
+    sheet.y -= height + 46.0
+    sheet.fresh = false
+    empty
+}
+
+priv fn app_card(mut sheet: Sheet, app: Ref) -> EntryList needs { UI, Form, Prefs, Menu, Picker } {
+    card(mut sheet, Card { title: c"Hide apps", rows: 6 })
+    let list = UI.create(Form.list_class())
+    let table = entry_table(list, c"Hidden apps")
+    icon_column(table, list)
+    name_column(table, list, 370.0)
+    let empty = entry_area(mut sheet, table, 182.0, c"Click + to select the apps to hide.")
+    let add = small_button(sheet, input_action(app, 17), Point { x: 28.0, y: sheet.y + 5.0 })
     Menu.title(add, text(c"+"))
     Form.describe(add, text(c"Add apps"))
-    let remove = small_button(sheet, input_action(app, 18), Point { x: 66.0, y: sheet.y - 223.0 })
+    let remove = small_button(sheet, input_action(app, 18), Point { x: 66.0, y: sheet.y + 5.0 })
     Menu.title(remove, text(c"−"))
     Form.describe(remove, text(c"Remove app"))
-    sheet.y -= 228.0
-    sheet.fresh = false
-    AppList { list, empty, remove }
+    EntryList { setting: .HiddenApps, list, table, empty, remove }
 }

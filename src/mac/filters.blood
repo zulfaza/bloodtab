@@ -5,8 +5,31 @@ priv extern service Matching {
     fn strings(prefs: Ref, key: Ref) -> Option<Ref>
     @objc("localizedCaseInsensitiveContainsString:")
     fn contains(value: Ref, part: Ref) -> bool
-    @objc_class("NSTokenField")
-    fn field_class() -> Ref
+}
+
+priv extern service TitleField {
+    @objc("setPlaceholderString:")
+    fn placeholder(field: Ref, value: Ref)
+    @objc("stringValue")
+    fn value(field: Ref) -> Ref
+    @objc("cell")
+    fn cell(field: Ref) -> Ref
+    @objc("setSendsActionOnEndEditing:")
+    fn send_on_blur(cell: Ref, enabled: bool)
+    @objc("makeFirstResponder:")
+    fn focus(window: Ref, view: Ref) -> bool
+    @objc("scrollRowToVisible:")
+    fn scroll_to_row(table: Ref, row: i64)
+    @objc_class("NSCharacterSet")
+    fn characters() -> Ref
+    @objc("whitespaceCharacterSet")
+    fn spaces(cls: Ref) -> Ref
+    @objc("stringByTrimmingCharactersInSet:")
+    fn trim(value: Ref, characters: Ref) -> Ref
+    @objc("length")
+    fn length(value: Ref) -> u64
+    @objc("localizedCaseInsensitiveCompare:")
+    fn compare(value: Ref, other: Ref) -> i64
 }
 
 priv struct Filters { apps: Vec<Ref>, titles: Vec<Ref> }
@@ -47,26 +70,68 @@ priv fn hides_window(filters: Filters, window: Window) -> bool needs { Apps, Upd
     false
 }
 
-priv fn title_card(mut sheet: Sheet) needs { UI, Form, Prefs, Access, Matching } {
-    let title = c"Hide windows with this text in the title"
-    card(mut sheet, Card { title, rows: 2 })
-    sheet.fresh = false
-    sheet.y -= 76.0
-    let field = UI.create(Matching.field_class())
-    Form.describe(field, text(title))
-    UI.position(field, Rect { x: 32.0, y: sheet.y + 10.0, width: 436.0, height: 56.0 })
-    UI.add(sheet.root, field)
-    let options = UI.create(Prefs.dictionary())
-    Prefs.put(options, Access.boolean(Access.number_class(), true), text(c"NSContinuouslyUpdatesValue"))
-    Prefs.put(options, text(c"Part of a title"), text(c"NSNullPlaceholder"))
-    let path = Form.append(text(c"values."), setting_key(.HiddenTitles))
-    Form.bind(field, text(c"value"), Form.controller(Form.controller_class()), path, .Some(options))
+@derive(Copy)
+priv struct TitleList { entries: EntryList, field: Ref }
+
+priv fn title_entry(value: Ref) -> Ref needs { UI, Prefs } {
+    let entry = UI.create(Prefs.dictionary())
+    Prefs.put(entry, value, text(c"name"))
+    entry
 }
 
-priv fn filter_pane(app: Ref) -> (Ref, AppList) needs { UI, Form, Prefs, Access, Matching, Menu, Picker } {
+priv fn title_index(titles: Vec<Ref>, value: Ref) -> Option<u64> needs { TitleField } {
+    for i in 0..titles.len() {
+        if TitleField.compare(titles[i], value) == 0 { return .Some(i) }
+    }
+    .None
+}
+
+priv fn add_title(settings: SettingsWindow) needs { UI, Form, Prefs, Matching, Mac, Menu, Updates, Picker, TitleField } {
+    let target = settings.hidden_titles
+    let value = TitleField.trim(TitleField.value(target.field), TitleField.spaces(TitleField.characters()))
+    UI.text(target.field, text(c""))
+    let _ = TitleField.focus(settings.window, target.field)
+    if TitleField.length(value) == 0 { return }
+    let titles = load_entries(.HiddenTitles)
+    let index = title_index(titles, value) ?? titles.len()
+    if index == titles.len() {
+        titles.push(value)
+        save_entries(.HiddenTitles, titles)
+        show_entries(target.entries)
+    }
+    let _ = Form.select(target.entries.list, index)
+    TitleField.scroll_to_row(target.entries.table, index.to_i64())
+}
+
+priv fn title_card(mut sheet: Sheet, app: Ref) -> TitleList needs { UI, Form, Menu, Picker, TitleField } {
+    card(mut sheet, Card { title: c"Hide windows with this text in the title", rows: 5 })
+    let list = UI.create(Form.list_class())
+    let table = entry_table(list, c"Hidden window titles")
+    name_column(table, list, 406.0)
+    let empty = entry_area(mut sheet, table, 144.0, c"Type part of a title, then click Add.")
+    let add_action = input_action(app, 24)
+    let field = UI.create(UI.field())
+    Form.describe(field, text(c"Part of a title"))
+    TitleField.placeholder(field, text(c"Part of a title"))
+    TitleField.send_on_blur(TitleField.cell(field), false)
+    Menu.target(field, add_action)
+    Form.action(field, Menu.selector(c"invoke"))
+    UI.position(field, Rect { x: 32.0, y: sheet.y + 8.0, width: 324.0, height: 22.0 })
+    UI.add(sheet.root, field)
+    let add = action_button(sheet, add_action, sheet.y + 5.0)
+    UI.position(add, Rect { x: 364.0, y: sheet.y + 5.0, width: 64.0, height: 28.0 })
+    Menu.title(add, text(c"Add"))
+    Form.describe(add, text(c"Add title text"))
+    let remove = small_button(sheet, input_action(app, 25), Point { x: 434.0, y: sheet.y + 5.0 })
+    Menu.title(remove, text(c"−"))
+    Form.describe(remove, text(c"Remove title text"))
+    TitleList { entries: EntryList { setting: .HiddenTitles, list, table, empty, remove }, field }
+}
+
+priv fn filter_pane(app: Ref) -> (Ref, EntryList, TitleList) needs { UI, Form, Prefs, Menu, Picker, TitleField } {
     let sheet = new_sheet(540.0)
     let apps = app_card(mut sheet, app)
-    title_card(mut sheet)
-    UI.text(pane_note(sheet), text(c"Press Return after each text."))
-    (sheet.root, apps)
+    let titles = title_card(mut sheet, app)
+    UI.text(pane_note(sheet), text(c"Not case-sensitive. Requires the “Show previews and titles” permission."))
+    (sheet.root, apps, titles)
 }
