@@ -32,7 +32,7 @@ To change shortcuts, filters, and appearance, open BloodTab again, or click the 
 | | BloodTab | AltTab 11.12.0 | DockDoor 1.42.8b2 |
 | --- | --- | --- | --- |
 | App size | 0.8 MiB | 12 MiB | 40 MiB |
-| Peak memory | 48 MiB | 72 MiB | 75 MiB |
+| Peak memory | 21 MiB | 72 MiB | 75 MiB |
 | Idle CPU | 0.0% | 0.1% | 0.4% |
 | Time to open | 113 ms | 126 ms | 190 ms |
 | CPU time for each use | 20 ms | 32 ms | 90 ms |
@@ -42,7 +42,9 @@ To change shortcuts, filters, and appearance, open BloodTab again, or click the 
 
 BloodTab waits 100 ms before it opens. AltTab also waits 100 ms by default. With this delay set to 0, AltTab opened in 25 ms.
 
-These results are from one Mac (Apple M4, macOS 27.3.1, 29 December 2026). AltTab and DockDoor values are the middle of two medians from two runs in opposite app order. BloodTab values are the middle of three medians from separate later runs on the same day with BloodTab only. They are for a build from just before 0.5.0, without the daily update check.
+These results are from one Mac (Apple M4, macOS 27.3.1, 29 December 2026). AltTab and DockDoor values are the middle of two medians from two runs in opposite app order. BloodTab values for time to open and CPU time are the middle of three medians from separate later runs on the same day with BloodTab only. They are for a build from just before 0.5.0, without the daily update check.
+
+The BloodTab value for peak memory is for release 0.6.2 on the same Mac (31 December 2026), before Settings is opened. After you open Settings, BloodTab uses 55 to 65 MiB until it restarts.
 
 The AltTab and DockDoor values for CPU time are the middle of two medians. BloodTab and AltTab did not run at the same time. In an earlier test with all three apps open, both used 33 ms, because AltTab reads the accessibility data of BloodTab. The DockDoor values are from the runs with all three apps.
 
