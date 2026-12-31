@@ -147,10 +147,10 @@ priv fn status_menu(app: Ref) -> Ref needs { Menu, UI, Form, Prefs } {
 }
 
 priv fn request_access(app: Ref) needs { Menu, Mac, UI } {
-    if Mac.trusted() { return }
+    if controls_all_apps() { return }
     let alert = UI.create(Menu.alert_class())
     Menu.message(alert, text(c"Allow BloodTab to switch windows"))
-    Menu.detail(alert, text(c"BloodTab needs permission to bring the selected window to the front. In System Settings, turn on BloodTab. If it is missing, click + and select BloodTab in Applications."))
+    Menu.detail(alert, text(c"BloodTab needs permission to bring the selected window to the front. In System Settings, turn on BloodTab. If it is missing, click + and select BloodTab in Applications. Let BloodTab control all apps, not only the apps that you choose."))
     let _ = Menu.choice(alert, text(c"Open Settings"))
     let _ = Menu.choice(alert, text(c"Not Now"))
     Menu.activate(app, true)

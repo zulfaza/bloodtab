@@ -19,7 +19,7 @@ priv const LOGIN_ITEM: u32 = 0x6c676974
 
 priv fn watch_opening(launch: Launch) needs { Launching, Mac } {
     let _ = Launching.install(CORE_EVENT, REOPEN_APP, Launching.callback(), 0, false)
-    if launch is .Opened && Mac.trusted() {
+    if launch is .Opened && controls_all_apps() {
         let _ = Launching.install(CORE_EVENT, OPEN_APP, Launching.callback(), 0, false)
     }
 }

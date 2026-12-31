@@ -50,7 +50,7 @@ priv fn show_permission(status: PermissionStatus, allowed: bool) needs { UI } {
 }
 
 priv fn show_permissions(rows: PermissionRows) needs { UI, Mac, Capture } {
-    let trusted = Mac.trusted()
+    let trusted = controls_all_apps()
     let recording = Capture.allowed()
     show_permission(rows.accessibility, trusted)
     show_permission(rows.recording, recording)

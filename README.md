@@ -15,6 +15,8 @@ The apps and windows in this image are invented. Try the demo at [bloodtab.makar
 5. When BloodTab asks for permission, click **Open Settings**. Turn on **BloodTab** in the pane that opens (on macOS 27.3, **System & App Protection Override**). If it is missing, add **BloodTab** from **Applications** with **+**.
 6. For window previews, open **Settings… → Permissions** in BloodTab. Click **Allow…** next to **Show previews and titles**. Turn on **BloodTab**. If it is missing, add **BloodTab** from **Applications** with **+**. Restart BloodTab if macOS asks. In releases up to 0.4.1, turn on **BloodTab** in **System Settings → Privacy & Security → Screen & System Audio Recording**.
 
+BloodTab must control all apps. If macOS asks, select **Override System Protections**, not **Choose Apps**.
+
 Without Screen & System Audio Recording access, the grid shows app icons. Keep only the copy in **Applications**. Releases up to 0.3.0 use a different signature, so macOS asks for permissions again when you update from them.
 
 ## Use

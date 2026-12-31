@@ -31,6 +31,13 @@ priv extern service Mac {
     @objc("openURL:")
     fn open(workspace: Ref, url: Ref) -> bool
     fn trusted() -> bool = "AXIsProcessTrusted"
+    fn trusted_for(options: Ref) -> bool = "AXIsProcessTrustedWithOptions"
+    fn symbol(library: i64, name: std.ffi.CStr) -> Option<Ref> = "dlsym"
+    fn read(mut value: u64, from: Ref, size: u64) -> u64 = "memcpy"
+    @objc_class("NSDictionary")
+    fn dictionary() -> Ref
+    @objc("dictionaryWithObject:forKey:")
+    fn entry(cls: Ref, value: Ref, key: Ref) -> Ref
     fn windows(options: u32, relative: u32) -> Option<Ref> = "CGWindowListCopyWindowInfo"
     fn count(array: Ref) -> i64 = "CFArrayGetCount"
     fn item(array: Ref, index: i64) -> Ref = "CFArrayGetValueAtIndex"
@@ -43,6 +50,20 @@ priv extern service Mac {
 
 priv fn key(name: std.ffi.CStr) -> Ref needs { Mac } {
     Mac.string(0, name, 0x08000100)
+}
+
+priv fn system_constant(name: std.ffi.CStr) -> Option<Ref> needs { Mac } {
+    let all_libraries: i64 = -2
+    let .Some(address) = Mac.symbol(all_libraries, name) else { return .None }
+    let value: u64 = 0
+    let _ = Mac.read(mut value, address, 8)
+    .Some(Ref { raw: value })
+}
+
+priv fn controls_all_apps() -> bool needs { Mac } {
+    let .Some(target) = system_constant(c"kAXTrustedCheckOptionTargetBundleIdentifier") else { return Mac.trusted() }
+    let .Some(all_apps) = system_constant(c"kAXTrustedCheckTargetAllApplications") else { return Mac.trusted() }
+    Mac.trusted_for(Mac.entry(Mac.dictionary(), all_apps, target))
 }
 
 priv fn integer(dict: Ref, field: Ref) -> Option<i32> needs { Mac } {
