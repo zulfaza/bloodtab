@@ -46,7 +46,7 @@ The grid lists visible windows first, minimized and hidden windows next, and app
 
 ## Settings
 
-Open BloodTab from **Applications** to show Settings. You can also click the drops icon in the menu bar to check the status, open **Settings…**, or quit BloodTab. BloodTab saves each change immediately.
+Open BloodTab from **Applications** to show Settings. You can also click the drops icon in the menu bar to open **Settings…** or quit BloodTab. BloodTab saves each change immediately.
 
 | Section | Controls |
 | --- | --- |

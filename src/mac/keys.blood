@@ -223,20 +223,9 @@ priv fn cycle(mut panel: Panel, keymap: u64, initial: Input) needs { Menu, Mac, 
     if !select_choice(target) { std.sys.Stdio.eprintln("Cannot focus this window.") }
 }
 
-priv fn show_status(status: Ref) needs { Menu, UI, Prefs, Form, Mac, Capture } {
-    if !Mac.trusted() { return }
-    let detail = if Capture.allowed() { load_shortcut(.Windows).label } else { text(c"Allow previews in Settings") }
-    Menu.title(status, Form.append(text(c"BloodTab — "), detail))
-}
-
-priv fn apply_shortcut(status: Ref, keymap: u64) needs { Menu, UI, Prefs, Form, Mac, Capture } {
-    store_keymap(keymap, .Switch(load_shortcuts()))
-    show_status(status)
-}
-
-priv fn start_tap(status: Ref, keymap: u64) -> Tap needs { Menu, Mac, UI, Prefs, Form, Keys, Tapping, Capture, objc.BlockSys, std.sys.Stdio } {
+priv fn start_tap(keymap: u64) -> Tap needs { Menu, Mac, UI, Prefs, Form, Keys, Tapping, Capture, objc.BlockSys, std.sys.Stdio } {
     if !Mac.trusted() || !open_tap(keymap) { return .Closed }
-    apply_shortcut(status, keymap)
+    store_keymap(keymap, .Switch(load_shortcuts()))
     std.sys.Stdio.eprintln("BloodTab is ready. Press Control-C here to stop.")
     .Open
 }
@@ -249,8 +238,8 @@ priv fn run(launch: Launch) -> u8 needs { Launching, Menu, Mac, UI, Prefs, Form,
     register_defaults()
     let settings = make_settings(app)
     add_main_menu(app)
-    let menu = status_menu(app)
-    show_new_version(menu.update)
+    let update_item = status_menu(app)
+    show_new_version(update_item)
     request_access(app)
     let panel = make_panel()
     let keymap = std.hot.box_new_shared(Keyboard { keymap: .Off, taken: .None })
@@ -259,8 +248,8 @@ priv fn run(launch: Launch) -> u8 needs { Launching, Menu, Mac, UI, Prefs, Form,
     while true {
         let pool = UI.pool()
         defer UI.drain(pool)
-        if tap is .Closed { tap = start_tap(menu.status, keymap) }
-        update = continue_update(settings, menu.update, update)
+        if tap is .Closed { tap = start_tap(keymap) }
+        update = continue_update(settings, update_item, update)
         if update is .Restarting { return 0 }
         if update is .Idle && time_to_check() <= 0.0 { update = .DailyCheck(start_check()) }
         let watches_permissions = tap is .Closed || Watching.is_visible(settings.window)
@@ -273,7 +262,6 @@ priv fn run(launch: Launch) -> u8 needs { Launching, Menu, Mac, UI, Prefs, Form,
         let input = receive(wait)
         if Watching.is_visible(settings.window) {
             show_permissions(settings.permissions)
-            show_status(menu.status)
         }
         match input {
             .Forward | .Backward | .AppForward | .AppBackward => cycle(mut panel, keymap, input)
@@ -287,12 +275,12 @@ priv fn run(launch: Launch) -> u8 needs { Launching, Menu, Mac, UI, Prefs, Form,
                     .Shortcut(scope) => record_shortcut(settings, scope)
                     .Back => record_back(settings)
                 }
-                apply_shortcut(menu.status, keymap)
+                store_keymap(keymap, .Switch(load_shortcuts()))
                 show_shortcuts(settings)
             }
             .ResetShortcuts => {
                 reset_shortcuts()
-                apply_shortcut(menu.status, keymap)
+                store_keymap(keymap, .Switch(load_shortcuts()))
                 show_shortcuts(settings)
             }
             .ResetStyle => reset_style()
@@ -306,10 +294,7 @@ priv fn run(launch: Launch) -> u8 needs { Launching, Menu, Mac, UI, Prefs, Form,
             .RemoveApp => remove_app(settings)
             .AppsPicked => show_apps(settings.hidden_apps)
             .ChangePermission(permission) => change_permission(permission)
-            .TapClosed => {
-                tap = .Closed
-                Menu.title(menu.status, text(c"BloodTab — Permission required"))
-            }
+            .TapClosed => tap = .Closed
             .Up | .Down | .Select | .Letter(_) | .Click | .Cancel | .Release | .Other => continue
         }
     }
