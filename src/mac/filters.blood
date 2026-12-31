@@ -61,10 +61,18 @@ priv fn hides_app(filters: Filters, app: Ref) -> bool needs { Apps, Updates } {
     if Apps.identifier(app) is .Some(identifier) { contains_text(filters.apps, identifier) } else { false }
 }
 
-priv fn hides_window(filters: Filters, window: Window) -> bool needs { Apps, Updates, Matching } {
-    if hides_app(filters, window.app) { return true }
-    let .Some(title) = window.title else { return false }
-    for entry in filters.titles {
+priv fn window_title(scan: Scan, window: Window) -> Option<Ref> {
+    if window.title is .Some(_) { return window.title }
+    for title in scan.titles {
+        if title.id == window.id { return .Some(title.text) }
+    }
+    .None
+}
+
+priv fn hides_window(scan: Scan, window: Window) -> bool needs { Apps, Updates, Matching } {
+    if hides_app(scan.filters, window.app) { return true }
+    let .Some(title) = window_title(scan, window) else { return false }
+    for entry in scan.filters.titles {
         if Matching.contains(title, entry) { return true }
     }
     false
@@ -132,6 +140,6 @@ priv fn filter_pane(app: Ref) -> (Ref, EntryList, TitleList) needs { UI, Form, P
     let sheet = new_sheet(540.0)
     let apps = app_card(mut sheet, app)
     let titles = title_card(mut sheet, app)
-    UI.text(pane_note(sheet), text(c"Not case-sensitive. Requires the “Show previews and titles” permission."))
+    UI.text(pane_note(sheet), text(c"Not case-sensitive."))
     (sheet.root, apps, titles)
 }

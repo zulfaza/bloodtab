@@ -6,7 +6,13 @@ priv enum Concealment { Minimized, Hidden }
 @derive(Copy)
 priv struct ScannedApp { app: Ref, pid: i32 }
 
-priv struct Scan { cache: Ref, apps: Ref, pending: Vec<ScannedApp>, found: Vec<Choice>, source: Source, filters: Filters }
+@derive(Copy)
+priv struct WindowTitle { id: u32, text: Ref }
+
+@derive(Copy)
+priv struct ScanTarget { pid: i32, hidden: bool, visible_titles: bool }
+
+priv struct Scan { cache: Ref, apps: Ref, pending: Vec<ScannedApp>, found: Vec<Choice>, titles: Vec<WindowTitle>, visible_titles: bool, source: Source, filters: Filters }
 
 priv fn read_attribute(element: Ref, name: std.ffi.CStr) -> Option<Ref> needs { Mac, Access } {
     let field = key(name)
@@ -28,19 +34,22 @@ priv fn is_minimized(element: Ref) -> bool needs { Mac, Access } {
     Mac.number(value, 3, mut n) && n != 0
 }
 
-priv fn read_windows(app: Ref, hidden: bool, entries: Ref) needs { Mac, Access, UI, Updates, Form, Prefs } {
+priv fn read_windows(app: Ref, target: ScanTarget, entries: Ref) needs { Mac, Access, UI, Updates, Form, Prefs } {
     let .Some(windows) = read_attribute(app, c"AXWindows") else { return }
     defer Mac.release(windows)
     for i in 0..Mac.count(windows) {
         let element = Mac.item(windows, i)
         let minimized = is_minimized(element)
-        if !(hidden || minimized) || !is_window(element) { continue }
+        let concealed = target.hidden || minimized
+        if concealed && !is_window(element) { continue }
+        if !concealed && !target.visible_titles { continue }
         let id: u32 = 0
         if Access.window_id(element, mut id) != 0 { continue }
         let entry = UI.create(Prefs.dictionary())
         defer Mac.release(entry)
         Prefs.put(entry, UI.number(Access.number_class(), id.to_i32()), text(c"id"))
         Prefs.put(entry, Access.boolean(Access.number_class(), minimized), text(c"minimized"))
+        Prefs.put(entry, Access.boolean(Access.number_class(), concealed), text(c"concealed"))
         if read_attribute(element, c"AXTitle") is .Some(title) {
             if UI.length(title) > 0 { Prefs.put(entry, title, text(c"title")) }
             Mac.release(title)
@@ -49,19 +58,19 @@ priv fn read_windows(app: Ref, hidden: bool, entries: Ref) needs { Mac, Access, 
     }
 }
 
-priv fn scan_app(cache: Ref, pid: i32, hidden: bool) needs { Capture, Keys, Menu, Mac, Access, UI, Updates, Form, Prefs, objc.BlockSys } {
+priv fn scan_app(cache: Ref, target: ScanTarget) needs { Capture, Keys, Menu, Mac, Access, UI, Updates, Form, Prefs, objc.BlockSys } {
     let _ = Capture.retain(cache)
     let block = Capture.worker { =>
         let pool = UI.pool()
         defer UI.drain(pool)
         defer Capture.release(cache)
-        let app = Access.app(pid)
+        let app = Access.app(target.pid)
         defer Mac.release(app)
         let _ = Access.timeout(app, 0.15)
         let entries = UI.create(Form.array_class())
         defer Mac.release(entries)
-        read_windows(app, hidden, entries)
-        Capture.store(cache, entries, UI.number(Access.number_class(), pid))
+        read_windows(app, target, entries)
+        Capture.store(cache, entries, UI.number(Access.number_class(), target.pid))
         if Mac.count(entries) > 0 { wake() }
     }
     Capture.submit(Capture.queue(33, 0), block)
@@ -69,13 +78,15 @@ priv fn scan_app(cache: Ref, pid: i32, hidden: bool) needs { Capture, Keys, Menu
 }
 
 priv fn start_scan(source: Source, apps: Ref) -> Scan needs { Capture, Mac, Access, UI, Updates, Form, Prefs, Matching, Menu, Keys, objc.BlockSys } {
-    let scan = Scan { cache: UI.create(Capture.cache_class()), apps, pending: Vec<ScannedApp>.new(), found: Vec<Choice>.new(), source, filters: load_filters(source) }
+    let filters = load_filters(source)
+    let visible_titles = filters.titles.len() > 0 && !Capture.allowed()
+    let scan = Scan { cache: UI.create(Capture.cache_class()), apps, pending: Vec<ScannedApp>.new(), found: Vec<Choice>.new(), titles: Vec<WindowTitle>.new(), visible_titles, source, filters }
     for i in 0..Mac.count(apps) {
         let app = Mac.item(apps, i)
         let pid = Mac.pid(app)
         if Mac.terminated(app) || Mac.policy(app) != 0 || (source is .App(only) && only != pid) { continue }
         scan.pending.push(ScannedApp { app, pid })
-        scan_app(scan.cache, pid, UI.hidden(app))
+        scan_app(scan.cache, ScanTarget { pid, hidden: UI.hidden(app), visible_titles })
     }
     scan
 }
@@ -96,7 +107,7 @@ priv fn has_result(mut scan: Scan) -> bool needs { Capture, Mac, Access, UI } {
 }
 
 priv fn collect_results(mut scan: Scan) -> bool needs { Capture, Mac, Access, UI } {
-    let before = scan.found.len()
+    let before = scan.found.len() + scan.titles.len()
     let i = scan.pending.len()
     while i > 0 {
         i -= 1
@@ -105,6 +116,10 @@ priv fn collect_results(mut scan: Scan) -> bool needs { Capture, Mac, Access, UI
         for j in 0..Mac.count(entries) {
             let entry = Mac.item(entries, j)
             let .Some(id) = integer(entry, text(c"id")) else { continue }
+            if integer(entry, text(c"concealed")) != .Some(1) {
+                if Mac.value(entry, text(c"title")) is .Some(title) { scan.titles.push(WindowTitle { id: id.to_u32(), text: title }) }
+                continue
+            }
             let window = Window { pid, id: id.to_u32(), app, title: Mac.value(entry, text(c"title")), size: .None }
             let minimized = integer(entry, text(c"minimized")) == .Some(1)
             if !has_window(scan.found, window.id) {
@@ -113,7 +128,15 @@ priv fn collect_results(mut scan: Scan) -> bool needs { Capture, Mac, Access, UI
         }
         let _ = scan.pending.try_remove(i)
     }
-    scan.found.len() != before
+    scan.found.len() + scan.titles.len() != before
+}
+
+priv fn finish_scan(mut scan: Scan) needs { Capture, Mac, Access, UI } {
+    let started = std.perf.now_ns()
+    while scan.pending.len() > 0 && std.perf.now_ns() - started < 200000000 {
+        let _ = collect_results(mut scan)
+        let _ = Mac.pause(1000)
+    }
 }
 
 priv fn restore(window: Window, state: Concealment) -> bool needs { Mac, Access } {
