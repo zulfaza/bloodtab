@@ -248,6 +248,7 @@ priv fn run(launch: Launch) -> u8 needs { Launching, Menu, Mac, UI, Prefs, Form,
     watch_opening(launch)
     register_defaults()
     let settings = make_settings(app)
+    add_main_menu(app)
     let menu = status_menu(app)
     show_new_version(menu.update)
     request_access(app)
