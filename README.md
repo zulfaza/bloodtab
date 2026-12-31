@@ -13,7 +13,7 @@ The apps and windows in this image are invented. Try the demo at [bloodtab.makar
 3. Open **BloodTab** from **Applications**.
 4. If macOS blocks the first launch, open **System Settings → Privacy & Security**. Click **Open Anyway**. Release builds have a self-signed certificate and no Apple notarization.
 5. When BloodTab asks for permission, click **Open Settings**. Turn on **BloodTab** in the pane that opens (on macOS 27.3, **System & App Protection Override**). If it is missing, add **BloodTab** from **Applications** with **+**.
-6. For window previews, open **Settings… → Permissions** in BloodTab. Click **Allow…** next to **Show previews and titles**. Turn on **BloodTab**. If it is missing, add **BloodTab** from **Applications** with **+**. Restart BloodTab if macOS asks. In releases up to 0.4.1, turn on **BloodTab** in **System Settings → Privacy & Security → Screen & System Audio Recording**.
+6. For window previews, open **Settings… → Permissions** in BloodTab. Click **Allow…** next to **Show previews** (**Show previews and titles** in releases up to 0.6.2). Turn on **BloodTab**. If it is missing, add **BloodTab** from **Applications** with **+**. Restart BloodTab if macOS asks. In releases up to 0.4.1, turn on **BloodTab** in **System Settings → Privacy & Security → Screen & System Audio Recording**.
 
 BloodTab must control all apps. If macOS asks, select **Override System Protections**, not **Choose Apps**.
 

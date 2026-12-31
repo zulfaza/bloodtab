@@ -198,14 +198,11 @@ priv fn cycle(mut panel: Panel, keymap: u64, initial: Input) needs { Menu, Mac, 
     defer Mac.release(apps)
     let scan = start_scan(source, apps)
     defer Capture.release(scan.cache)
+    if scan.visible_titles { finish_scan(mut scan) }
     let previous: u64 = if hides_current(windows, scan) { 0 } else { 1 }
     let list = list_choices(windows, scan)
     if list.len() <= previous {
-        let started = std.perf.now_ns()
-        while scan.pending.len() > 0 && std.perf.now_ns() - started < 200000000 {
-            let _ = collect_results(mut scan)
-            let _ = Mac.pause(1000)
-        }
+        finish_scan(mut scan)
         list = list_choices(windows, scan)
         if list.len() <= previous { return }
     }
