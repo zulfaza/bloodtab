@@ -394,7 +394,7 @@ priv fn github_action(address: std.ffi.CStr) -> Ref needs { UI, Menu } {
     let url = Menu.url(Menu.url_class(), text(address)).raw
     Menu.argument(call, mut url, 2)
     Menu.retain_arguments(call)
-    call
+    Menu.retain(call)
 }
 
 priv fn general_pane(app: Ref) -> (Ref, Ref, Ref) needs { UI, Form, Menu, Updates, Prefs } {
@@ -566,6 +566,14 @@ priv fn make_settings(app: Ref) -> SettingsWindow needs { UI, Form, Prefs, Acces
     show_entries(settings.hidden_titles.entries)
     show_permissions(settings.permissions)
     settings
+}
+
+priv fn show_note(settings: Option<SettingsWindow>, note: Ref) needs { UI } {
+    if settings is .Some(ready) { UI.text(ready.general_note, note) }
+}
+
+priv fn watches_settings(settings: Option<SettingsWindow>) -> bool needs { Watching } {
+    if settings is .Some(ready) { Watching.is_visible(ready.window) } else { false }
 }
 
 priv fn show_shortcuts(settings: SettingsWindow) needs { UI, Form, Prefs, Menu, Typing, Caps } {

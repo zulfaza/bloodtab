@@ -98,7 +98,11 @@ priv fn request_update(settings: SettingsWindow, update: Update) -> Update needs
     let task = match update {
         .Idle => start_check()
         .DailyCheck(task) => task
-        .Checking(_) | .Installing(_) | .Restarting => return update
+        .Installing(_) => {
+            UI.text(settings.general_note, text(c"Installing the update…"))
+            return update
+        }
+        .Checking(_) | .Restarting => return update
     }
     show_login(settings)
     UI.text(settings.general_note, text(c"Checking for updates…"))
@@ -117,7 +121,7 @@ priv fn read_release(task: Ref) -> Release needs { UI, Updates } {
     if is_newer(version) { .Newer(version) } else { .Current }
 }
 
-priv fn continue_update(settings: SettingsWindow, item: Ref, update: Update) -> Update needs { UI, Form, Menu, Prefs, Access, Mac, Capture, Updates, Install, Picker, Keys, objc.BlockSys } {
+priv fn continue_update(settings: Option<SettingsWindow>, item: Ref, update: Update) -> Update needs { UI, Form, Menu, Prefs, Access, Mac, Capture, Updates, Install, Picker, Keys, objc.BlockSys } {
     let task = match update {
         .DailyCheck(task) | .Checking(task) => task
         .Installing(result) => return finish_install(settings, result)
@@ -132,26 +136,26 @@ priv fn continue_update(settings: SettingsWindow, item: Ref, update: Update) -> 
         let .Newer(_) = release else { return .Idle }
     }
     match release {
-        .Current => UI.text(settings.general_note, text(c"BloodTab is up to date."))
-        .Missing => UI.text(settings.general_note, text(c"There are no releases yet."))
-        .Failed => UI.text(settings.general_note, text(c"Cannot check for updates. Try again later."))
+        .Current => show_note(settings, text(c"BloodTab is up to date."))
+        .Missing => show_note(settings, text(c"There are no releases yet."))
+        .Failed => show_note(settings, text(c"Cannot check for updates. Try again later."))
         .Newer(version) => {
-            UI.text(settings.general_note, Form.append(Form.append(text(c"Installing version "), version), text(c"…")))
+            show_note(settings, Form.append(Form.append(text(c"Installing version "), version), text(c"…")))
             return .Installing(start_install(version))
         }
     }
     .Idle
 }
 
-priv fn finish_install(settings: SettingsWindow, result: Ref) -> Update needs { UI, Form, Menu, Mac, Capture, Updates, Install, Picker } {
+priv fn finish_install(settings: Option<SettingsWindow>, result: Ref) -> Update needs { UI, Form, Menu, Mac, Capture, Updates, Install, Picker } {
     if Capture.get(result, text(c"failed")) is .Some(reason) {
-        UI.text(settings.general_note, reason)
+        show_note(settings, reason)
         Capture.release(result)
         return .Idle
     }
     if Capture.get(result, text(c"installed")) is .None { return .Installing(result) }
     Capture.release(result)
     if open_after_exit() { return .Restarting }
-    UI.text(settings.general_note, text(c"The update is installed. Quit BloodTab and open it again."))
+    show_note(settings, text(c"The update is installed. Quit BloodTab and open it again."))
     .Idle
 }
